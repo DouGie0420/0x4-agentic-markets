@@ -1,0 +1,8 @@
+{
+  "name": "@0x4/uniswap-route",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "description": "Uniswap Trading API as a swap route for the 0x4 wallet and its AI Wallet, with calldata-level guards."
+}
