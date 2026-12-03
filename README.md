@@ -7,8 +7,10 @@ New features for **0x4**, a live self-custody wallet with a built-in **AI Wallet
 | Feature | Package | Prize track |
 |---|---|---|
 | 1. Uniswap as a swap route for the wallet and the AI Wallet | [`packages/uniswap-route`](packages/uniswap-route) | Uniswap Foundation |
-| 2. ENS identity for every AI agent | `packages/ens-agent-id` *(in progress)* | ENS |
-| 3. A DeFi agent that decides for itself on Hedera | `packages/hedera-agent` *(in progress)* | Hedera |
+| 2. ENS identity for every AI agent | [`packages/ens-agent-id`](packages/ens-agent-id) + live page [`apps/ens-demo`](apps/ens-demo) | ENS |
+| 3. A DeFi agent that decides for itself on Hedera | [`packages/hedera-agent`](packages/hedera-agent) | Hedera |
+
+The three connect: `artemis.0x4agent.eth` (ENS) is the demo AI Wallet's name. It lists the agent's Hedera account with a signed consent and points to its Hedera decision log, and its swaps go through the Uniswap route on EVM chains and SaucerSwap on Hedera.
 
 Spec written before coding: [`specs/SPEC.md`](specs/SPEC.md).
 
@@ -95,6 +97,118 @@ UNISWAP_API_KEY=... npx tsx packages/uniswap-route/scripts/compare-mainnet.ts
 ```
 
 Feedback on the API: [`FEEDBACK.md`](FEEDBACK.md).
+
+---
+
+## Feature 2: ENS identity for AI agents (ENSv2, Sepolia)
+
+**What it does.** Every AI Wallet gets a name under `0x4agent.eth`. The name says, in ENS records anyone can read:
+- what the agent is and how it is limited (ENSIP-26 `agent-context`);
+- how to reach it (`agent-endpoint[...]`);
+- which accounts are its own, each with a signed consent (ENSIP-28);
+- what it wants to be paid in (ENSIP-31).
+
+**The key point.** The owner holds the name. The agent's own key can change exactly one record, its status line. ENSv2's `PermissionedResolver` enforces this per record key, and the demo page asks the chain live to prove it.
+
+Live on Sepolia ENSv2:
+
+| | |
+|---|---|
+| Parent | `0x4agent.eth`: [register tx](https://sepolia.etherscan.io/tx/0xfa655af4176d95a867b88386adc053e50c73f4597f0bcf72e93d5846dc877f0a) (commit → reveal, paid in MockUSDC); subnames live in its own `UserRegistry` `0xff01…8e61` |
+| Agent | `artemis.0x4agent.eth`: [register tx](https://sepolia.etherscan.io/tx/0xe87736041dc095d7d5a7f024380d20bd808f32fd6856b2fb9142874053c942fe); its own resolver `0x7C8e…333f` |
+| Agent key | `0xCf30…F2eF`: granted only `setText(agent-context)` ([grant tx](https://sepolia.etherscan.io/tx/0xee808d8f7eaee712690ae5dc8f97897bd7fd056e27382cf3af09107714bd37ef)); it updated its own status ([tx](https://sepolia.etherscan.io/tx/0x445b3e7e84c1977af2fd98301787113ada47f9688a12a176d1e839ca69586e12)); setting its address, payment record or description is refused |
+
+Records on `artemis.0x4agent.eth`:
+
+| Record | Standard | Value |
+|---|---|---|
+| `addr` (ETH) | ENSIP-1/9 | the agent's spending address |
+| `agent-context` | ENSIP-26 | who it is, its owner limits, its status (the only record the agent can write) |
+| `agent-endpoint[web]`, `agent-endpoint[hcs]` | ENSIP-26 | this repo; its Hedera decision log on HashScan |
+| `accounts[11155111]`, `accounts[296]`, plus one proof per account | ENSIP-28 | its accounts on Sepolia and Hedera testnet; each signed an EIP-712 `Consent`, verified by the reader |
+| `payment-preference` | ENSIP-31 | USDC on Sepolia, then HBAR on Hedera testnet, then ETH on Sepolia (ERC-7930 entries) |
+
+**Code.**
+- Record encoders, tested against the ENSIPs' own examples: [`ensip.ts`](packages/ens-agent-id/src/ensip.ts).
+- Owner-written records: [`records.ts#L64`](packages/ens-agent-id/src/records.ts#L64).
+- Consent signing: [`#L55`](packages/ens-agent-id/src/records.ts#L55).
+- Parent registration: [`onchain.ts#L61`](packages/ens-agent-id/src/onchain.ts#L61).
+- Agent name with the single-key grant: [`#L95`](packages/ens-agent-id/src/onchain.ts#L95), [`#L103`](packages/ens-agent-id/src/onchain.ts#L103).
+- Live reader through the Universal Resolver, with ENSIP-28 checks (ecrecover, or ERC-1271 for contract accounts): [`read.ts#L88`](packages/ens-agent-id/src/read.ts#L88), [`#L146`](packages/ens-agent-id/src/read.ts#L146).
+
+**Nothing hard-coded.** The page and the wallet read every value from chain. The only constants are the Universal Resolver and the ENS contract addresses, taken from `ensdomains/contracts-v2` tag `v2-mainnet-deployment-1`.
+
+**Live demo page:** [`apps/ens-demo`](apps/ens-demo). Look up any `*.0x4agent.eth`, see its verified accounts and payment preferences, see what the agent's key may change, and resolve a name to pay it.
+
+```bash
+OWNER_KEY=... AGENT_KEY=... npx tsx packages/ens-agent-id/scripts/setup-sepolia.ts   # register parent + agent, prove the permissions
+npx tsx packages/ens-agent-id/scripts/show.ts artemis.0x4agent.eth                   # read it back
+npm run build:ens-demo && npx serve apps/ens-demo                                      # the live page
+```
+
+---
+
+## Feature 3: a DeFi agent that decides for itself on Hedera
+
+**What it does.** Each cycle, the AI Wallet's Hedera agent:
+1. reads the market;
+2. decides whether to buy HBAR and how much (a "smart DCA");
+3. checks the owner's limits;
+4. either buys on SaucerSwap or holds the buy for the owner's approval;
+5. writes every step to a Hedera Consensus Service topic that anyone can audit.
+
+Live on Hedera testnet. Agent account [`0.0.11714644`](https://hashscan.io/testnet/account/0.0.11714644); decision log: HCS topic [`0.0.11720151`](https://hashscan.io/testnet/topic/0.0.11720151).
+
+| # (HCS) | What happened |
+|---|---|
+| 1 | Decision: HBAR 2.6% under its 7-day average → buy **$2.52** (base $2 × 1.26); within limits → execute |
+| 2 | Execution: 2.52 USDC → 1.0005 HBAR on SaucerSwap ([tx](https://hashscan.io/testnet/transaction/0x534999a0172f78ab40975d84194a5624efcc28f2e3a0305af1d8757bd7fd6a31)) |
+| 3 | Decision: still under the average, but 24h volatility above 8% → halved to **$1.28**; owner's single limit set to $1 → **held for approval** |
+| 4 | Approval: signed by the owner's key `0x6941…17E1` (the agent's key cannot approve itself) |
+| 5 | Execution of the approved buy ([tx](https://hashscan.io/testnet/transaction/0x626e3a00b59b80bd2de092f29f13e678483cc9dfe96a0a2d745727c2c7570b22)) |
+
+### How the agent decides
+
+- **Inputs** ([`market.ts`](packages/hedera-agent/src/market.ts)):
+  - 7 days of hourly HBAR candles from Binance: price, 24h and 7d change, 24h and 7d averages, RSI(14), realised volatility, distance from the weekly high;
+  - CoinGecko as a second price source. If the two disagree by more than 2%, the data is marked untrusted and the agent holds;
+  - optional headlines from the node's existing news feed.
+- **Decider** ([`decide.ts`](packages/hedera-agent/src/decide.ts)):
+  - `SmartDcaDecider` ([`#L39`](packages/hedera-agent/src/decide.ts#L39)): base amount × factors. More when under the 7-day average, oversold, or far off the weekly high; less when very volatile; nothing when overheated (RSI ≥ 70) or the data is untrusted. Every factor is written into the reasons that go on HCS.
+  - `LlmDecider` ([`#L77`](packages/hedera-agent/src/decide.ts#L77)): a language model gets the same snapshot, headlines and the rule decider's view, and must answer in strict JSON. Out-of-format answers or model failures fall back to the rule decision, and the log says so. The amount is capped at 3× base.
+- **Guardrails** ([`guard.ts#L65`](packages/hedera-agent/src/guard.ts#L65)): the AI Wallet's existing owner ceilings, a single-buy limit and a daily limit in USD.
+  - A buy over either limit is not sent. It becomes an approval request.
+  - [`approve`](packages/hedera-agent/src/agent.ts#L110) runs it only with the owner's signature ([`#L113`](packages/hedera-agent/src/agent.ts#L113)).
+  - The ledger is outside the decider's reach.
+- **Execution** ([`saucerswap.ts#L23`](packages/hedera-agent/src/saucerswap.ts#L23)): SaucerSwap V1 behind the same `SwapAggregator` interface as 0x and Uniswap. The quote is the router's on-chain `getAmountsOut`, the approval is exact, and the gas limit is the estimate plus 30% ([`agent.ts#L83`](packages/hedera-agent/src/agent.ts#L83); Hedera charges at least 80% of the limit).
+- **Audit trail** ([`hcs.ts`](packages/hedera-agent/src/hcs.ts)): one topic per agent, whose submit key is the agent's key. Each entry holds the market inputs, the decision with reasons, the limits, the verdict, and the tx hash or approval id.
+
+### Architecture
+
+```
+Binance + CoinGecko (+ news) ─▶ snapshot ─▶ decider (rules | LLM) ─▶ guard (owner limits, ledger)
+                                                                        │ within limits        │ over limit
+                                                                        ▼                      ▼
+                                                      SaucerSwap V1 (exact approve, swap)   approval request ─▶ owner signs ─▶ swap
+                                                                        │                      │
+                                                                        └──────▶ HCS topic (decision, approval, execution) ◀──┘
+```
+
+### Setup
+
+```bash
+npm install
+AGENT_KEY=<testnet key> OWNER_ADDRESS=<owner> npx tsx packages/hedera-agent/scripts/fund.ts   # HBAR -> USDC budget, create HCS topic
+AGENT_KEY=... npx tsx packages/hedera-agent/scripts/run.ts                                    # one cycle (DECIDER=llm GEMINI_API_KEY=... for the model)
+AGENT_KEY=... MAX_SINGLE_USD=1 npx tsx packages/hedera-agent/scripts/run.ts                   # a buy over the limit is held
+AGENT_KEY=... OWNER_KEY=... npx tsx packages/hedera-agent/scripts/approve.ts                  # the owner approves it
+```
+
+Hedera notes from building this:
+- **Amounts.** HBAR is 8 decimals inside the EVM but 18 through the JSON-RPC relay ([`chain.ts`](packages/hedera-agent/src/chain.ts)).
+- **Auto-association gas.** The first receipt of an HTS token auto-associates it and costs extra gas: a fixed 400k limit reverted with "Safe token transfer failed!".
+- **Hollow accounts.** An account auto-created by sending HBAR to an EVM address is completed by its first EVM transaction, after which it can sign HCS transactions with the same key.
+- **Testnet prices.** Testnet pool prices are not market prices. The agent decides on real market data and executes against testnet liquidity.
 
 ---
 
