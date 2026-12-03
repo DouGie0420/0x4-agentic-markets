@@ -78,7 +78,7 @@ describe('decodeUniswapSwap on crafted calldata', () => {
   it('refuses TRANSFER (0x05) and PAY_PORTION (0x06)', () => {
     const transfer = encodeAbiParameters(parseAbiParameters('address, address, uint256'), [USDC as Address, OTHER, 1n])
     expect(() => decodeUniswapSwap(viaProxy('0x0005', [v3(WALLET, 900n), transfer]), WALLET)).toThrow(/0x05/)
-    expect(() => decodeUniswapSwap(viaProxy('0x0006', [v3(WALLET, 900n), transfer]), WALLET)).toThrow(/0x06/)
+    expect(() => decodeUniswapSwap(viaProxy('0x0006', [v3(WALLET, 900n), transfer]), WALLET)).toThrow(/fee recipient/)
   })
 
   it('refuses the allow-revert flag', () => {
@@ -102,5 +102,24 @@ describe('decodeUniswapSwap on crafted calldata', () => {
 
   it('refuses an unknown function', () => {
     expect(() => decodeUniswapSwap({ to: router, data: '0x12345678', value: 0n }, WALLET)).toThrow(/Unknown function/)
+  })
+})
+
+describe('integrator fee (PAY_PORTION)', () => {
+  const FEE = '0x5F472529166c8897E6FfcC5Aa5258620c7bED338' as Address
+  it('accepts our own 0.75% fee and counts only the sweep to the wallet', () => {
+    const { tx, quote } = fixture('weth-usdc-fee75-2.0')
+    const d = decodeUniswapSwap(tx, WALLET, { fee: { recipient: FEE, maxBips: 75 } })
+    expect(d.feeBips).toBe(75)
+    expect(d.guaranteed[USDC]).toBe(BigInt(quote.output.minimumAmount))
+  })
+  it('refuses the same fee when no fee is configured', () => {
+    const { tx } = fixture('weth-usdc-fee75-2.0')
+    expect(() => decodeUniswapSwap(tx, WALLET)).toThrow(/fee recipient/)
+  })
+  it('refuses a fee above the cap or to another address', () => {
+    const { tx } = fixture('weth-usdc-fee75-2.0')
+    expect(() => decodeUniswapSwap(tx, WALLET, { fee: { recipient: FEE, maxBips: 50 } })).toThrow(/above/)
+    expect(() => decodeUniswapSwap(tx, WALLET, { fee: { recipient: OTHER, maxBips: 75 } })).toThrow(/fee recipient/)
   })
 })

@@ -29,6 +29,7 @@ export const ROUTER_ABI = parseAbi(['function execute(bytes commands, bytes[] in
 export const CMD = {
   V3_SWAP_EXACT_IN: 0x00,
   SWEEP: 0x04,
+  PAY_PORTION: 0x06,
   V2_SWAP_EXACT_IN: 0x08,
   WRAP_ETH: 0x0b,
   UNWRAP_WETH: 0x0c,
@@ -94,6 +95,13 @@ export interface DecodedUniswapSwap {
   legs: SwapLeg[]
   /** Per output token (lower-case address, NATIVE for ETH): what the chain guarantees reaches `wallet`. */
   guaranteed: Record<string, bigint>
+  /** The integrator fee the transaction pays (PAY_PORTION), in bips of the output; 0 when none. */
+  feeBips: number
+}
+
+export interface DecodeOptions {
+  /** The only fee a swap may pay: to this recipient, at most this many bips. Without it, any fee is refused. */
+  fee?: { recipient: Address; maxBips: number }
 }
 
 const lc = (a: string) => a.toLowerCase()
@@ -115,7 +123,7 @@ function v3Path(path: Hex): { tokens: Address[]; fees: number[] } {
  * Decodes `tx` for a swap sent by `wallet`. Throws DecodeError when the
  * transaction is anything but a plain exact-input swap paying `wallet`.
  */
-export function decodeUniswapSwap(tx: { to: Address; data: Hex; value: bigint }, wallet: Address): DecodedUniswapSwap {
+export function decodeUniswapSwap(tx: { to: Address; data: Hex; value: bigint }, wallet: Address, opts: DecodeOptions = {}): DecodedUniswapSwap {
   let via: 'proxy' | 'router'
   let router: Address
   let sellToken: Address
@@ -148,6 +156,7 @@ export function decodeUniswapSwap(tx: { to: Address; data: Hex; value: bigint },
   const paysWallet = (r: string) => lc(r) === lc(wallet) || (via === 'router' && lc(r) === MSG_SENDER)
   const legs: SwapLeg[] = []
   const guaranteed: Record<string, bigint> = {}
+  let feeBips = 0
   const add = (token: string, amount: bigint) => {
     guaranteed[lc(token)] = (guaranteed[lc(token)] ?? 0n) + amount
   }
@@ -190,6 +199,15 @@ export function decodeUniswapSwap(tx: { to: Address; data: Hex; value: bigint },
         add(NATIVE, amountMin)
         break
       }
+      case CMD.PAY_PORTION: {
+        // The integrator fee: a share of what the router holds, to our own fee wallet only.
+        const [, recipient, bips] = decodeAbiParameters(SWEEP_P, input)
+        const fee = opts.fee
+        if (!fee || lc(recipient) !== lc(fee.recipient)) throw new DecodeError(`A fee would be paid to ${recipient}, which is not the wallet's fee recipient`)
+        feeBips += Number(bips)
+        if (feeBips > fee.maxBips) throw new DecodeError(`The fee is ${feeBips} bips, above the ${fee.maxBips} allowed`)
+        break
+      }
       case CMD.SWEEP: {
         const [token, recipient, amountMin] = decodeAbiParameters(SWEEP_P, input)
         if (!paysWallet(recipient)) throw new DecodeError(`A sweep would pay ${recipient}, not the wallet`)
@@ -201,7 +219,7 @@ export function decodeUniswapSwap(tx: { to: Address; data: Hex; value: bigint },
     }
   })
   if (legs.length === 0) throw new DecodeError('The transaction swaps nothing')
-  return { via, to: getAddress(tx.to), router, sellToken, sellAmount, deadline, commands, legs, guaranteed }
+  return { via, to: getAddress(tx.to), router, sellToken, sellAmount, deadline, commands, legs, guaranteed, feeBips }
 }
 
 function decodeV4(

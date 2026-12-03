@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import type { Address } from 'viem'
 import { describe, expect, it } from 'vitest'
 import { AggregatorError } from '../src/aggregator.js'
-import { decodeUniswapSwap } from '../src/decode.js'
+import { decodeFunctionData } from 'viem'
+import { PROXY_ABI, ROUTER_ABI } from '../src/decode.js'
 import { UniswapAggregator } from '../src/uniswap.js'
 
 const WALLET = '0x7D04D33777E1c12DA9B6d04ad2a7009A815Fc6F9' as Address
@@ -24,7 +25,8 @@ function replay(name: string, alter?: (f: any) => void) {
   }
   // The recorded deadline is ~30 minutes after the recording.
   const s = load(name).swap.body.swap
-  const deadline = decodeUniswapSwap({ to: s.to, data: s.data, value: BigInt(s.value) }, WALLET).deadline
+  const d = decodeFunctionData({ abi: s.data.startsWith('0x2894adf9') ? PROXY_ABI : ROUTER_ABI, data: s.data })
+  const deadline = d.args[d.args.length - 1] as bigint
   return { fetch, calls, now: () => Number(deadline) - 600 }
 }
 
@@ -83,5 +85,18 @@ describe('UniswapAggregator', () => {
   it('refuses chains without a documented router', async () => {
     const e = await refuse('weth-usdc-2.0', () => {}, { chainId: 999999 })
     expect((e as AggregatorError).code).toBe('unavailable')
+  })
+})
+
+describe('UniswapAggregator with the wallet fee', () => {
+  const FEE = '0x5F472529166c8897E6FfcC5Aa5258620c7bED338' as Address
+  it('asks for integratorFees and reports the net output and the fee', async () => {
+    const r = replay('weth-usdc-fee75-2.0')
+    const a = new UniswapAggregator({ apiKey: 'test', fetch: r.fetch, nowSec: r.now, minIntervalMs: 0, integratorFee: { recipient: FEE, bips: 75 } })
+    const q = await a.quote({ chainId: 11155111, sellToken: WETH, buyToken: USDC, sellAmount: 10n ** 15n, taker: WALLET, slippageBps: 50 })
+    expect(r.calls[0]!.body.integratorFees).toEqual([{ recipient: FEE, bips: 75 }])
+    expect(q.buyAmount).toBe(46953424n)
+    expect(q.fee).toBe(47308235n - 46953424n)
+    expect(q.minBuyAmount).toBe(46718656n)
   })
 })

@@ -48,6 +48,12 @@ export interface UniswapAggregatorOptions {
   nowSec?: () => number
   /** Spacing between API calls (the API allows 6 per second). Default 170 ms. */
   minIntervalMs?: number
+  /**
+   * The wallet's own swap fee, taken by the router from the output and paid
+   * straight to `recipient` (Trading API `integratorFees`). The main wallet
+   * charges the same rate on every route, so routes compete on equal terms.
+   */
+  integratorFee?: { recipient: Address; bips: number }
 }
 
 /** A quote plus what was read from its calldata (for the guard and the swap log). */
@@ -114,6 +120,7 @@ export class UniswapAggregator implements SwapAggregator {
       slippageTolerance: req.slippageBps / 100,
       routingPreference: 'BEST_PRICE',
       protocols: ['V2', 'V3', 'V4'],
+      ...(this.opts.integratorFee && this.opts.integratorFee.bips > 0 ? { integratorFees: [{ recipient: this.opts.integratorFee.recipient, bips: this.opts.integratorFee.bips }] } : {}),
     })
     // UniswapX (DUTCH_*, PRIORITY) needs Permit2 and a filler; only on-chain AMM routes are taken.
     if (q.routing !== 'CLASSIC') throw new AggregatorError('bad_quote', `Uniswap offered a ${String(q.routing)} route; only CLASSIC is accepted`)
@@ -133,7 +140,7 @@ export class UniswapAggregator implements SwapAggregator {
 
     let decoded: DecodedUniswapSwap
     try {
-      decoded = decodeUniswapSwap(tx, req.taker)
+      decoded = decodeUniswapSwap(tx, req.taker, this.opts.integratorFee ? { fee: { recipient: this.opts.integratorFee.recipient, maxBips: this.opts.integratorFee.bips } } : {})
     } catch (err) {
       throw new AggregatorError('bad_quote', err instanceof DecodeError ? err.message : 'The swap transaction cannot be read')
     }
@@ -155,8 +162,15 @@ export class UniswapAggregator implements SwapAggregator {
     if (minBuyAmount === 0n) throw new AggregatorError('bad_quote', 'The swap guarantees none of the token asked for')
 
     const output = (quote.output ?? {}) as Record<string, unknown>
-    const buyAmount = big(output.amount, 'output amount')
+    // With a fee, `output.amount` is before the fee and `minimumAmount` after it; the wallet's own
+    // share is the aggregatedOutputs entry addressed to it.
+    const gross = big(output.amount, 'output amount')
+    const mine = Array.isArray(quote.aggregatedOutputs)
+      ? (quote.aggregatedOutputs as Record<string, unknown>[]).find((o) => typeof o.recipient === 'string' && same(o.recipient, req.taker) && o.fee === undefined)
+      : undefined
+    const buyAmount = mine ? big(mine.amount, 'output amount') : gross
     if (minBuyAmount > buyAmount) throw new AggregatorError('bad_quote', 'The quote is inconsistent')
+    if (decoded.feeBips > 0 && !mine) throw new AggregatorError('bad_quote', 'The quote does not say what reaches the wallet after the fee')
 
     return {
       aggregator: this.id,
@@ -168,6 +182,7 @@ export class UniswapAggregator implements SwapAggregator {
       // ETH in needs no approval; ERC-20 in is approved (exactly) to the proxy the transaction calls.
       allowanceTarget: decoded.via === 'proxy' ? tx.to : null,
       tx,
+      ...(gross > buyAmount ? { fee: gross - buyAmount } : {}),
       route: routeOf(quote.route),
       decoded,
       api: {
