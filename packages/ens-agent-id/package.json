@@ -1,0 +1,8 @@
+{
+  "name": "@0x4/ens-agent-id",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "description": "ENSv2 identity for 0x4 AI Wallet agents: owned subnames, ENSIP-25/26/28/31 records, per-key resolver permissions."
+}
