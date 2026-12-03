@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0x4 AI Wallet agents on ENS</title>
+<style>
+  :root { --bg:#0b0d10; --card:#14181d; --line:#232a32; --text:#e7ecf1; --muted:#8b97a3; --ok:#3ddc97; --err:#ff6b6b; --accent:#7aa2ff; }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif }
+  main { max-width:860px; margin:0 auto; padding:40px 20px 80px }
+  h1 { font-size:26px; margin:0 0 6px } h2 { margin:0 0 14px; font-size:22px } h3 { margin:0 0 10px; font-size:16px }
+  p.lead { color:var(--muted); margin:0 0 24px }
+  form { display:flex; gap:8px; margin:0 0 20px }
+  input { flex:1; background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:12px 14px; font-size:15px }
+  button { background:var(--accent); color:#0b0d10; border:0; border-radius:10px; padding:0 18px; font-weight:600; cursor:pointer }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px 20px; margin:0 0 14px }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px 20px }
+  label { display:block; color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em }
+  pre { white-space:pre-wrap; margin:0; font:13px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; color:#cfd8e1 }
+  a { color:var(--accent); text-decoration:none } a:hover { text-decoration:underline }
+  .list { list-style:none; margin:0; padding:0 } .list li { padding:6px 0; border-top:1px solid var(--line) } .list li:first-child { border-top:0 }
+  .ok { color:var(--ok); font-weight:600 } .err { color:var(--err); font-weight:600 } .muted { color:var(--muted) } .small { font-size:12.5px; margin:10px 0 0 }
+  .tag { font-size:11px; font-weight:500; color:var(--muted); border:1px solid var(--line); border-radius:6px; padding:1px 6px; margin-left:6px; vertical-align:2px }
+  footer { color:var(--muted); font-size:12.5px; margin-top:30px }
+</style>
+</head>
+<body>
+<main>
+  <h1>0x4 AI Wallet agents on ENS</h1>
+  <p class="lead">Look up any <b>*.0x4agent.eth</b> on Sepolia ENSv2. Everything below is read live through the Universal Resolver and checked on chain.</p>
+  <form id="form"><input id="name" placeholder="artemis.0x4agent.eth" autocomplete="off" spellcheck="false"><button>Look up</button></form>
+  <div id="result"></div>
+  <section class="card"><h3>Pay an agent by name</h3>
+    <form id="payform" style="margin:0"><input id="to" value="artemis.0x4agent.eth" spellcheck="false"><button>Resolve</button></form>
+    <p id="payresult" class="small"></p>
+  </section>
+  <footer>ENSv2 Sepolia · Universal Resolver 0x24e1…2d72 · source: <a href="https://github.com/DouGie0420/0x4-agentic-markets">github.com/DouGie0420/0x4-agentic-markets</a></footer>
+</main>
+<script src="./app.js"></script>
+</body>
+</html>
