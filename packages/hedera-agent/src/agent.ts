@@ -10,7 +10,7 @@
  */
 import { erc20Abi, formatUnits, getAddress, verifyMessage, type Account, type Address, type Chain, type Hex, type PublicClient, type Transport, type WalletClient } from 'viem'
 import { NATIVE_EEEE } from '../../uniswap-route/src/addresses.js'
-import { hashscanTx, SAUCERSWAP_TESTNET, tinybarToHbar, weibarToTinybarFloor } from './chain.js'
+import { hashscanTx, SAUCERSWAP_TESTNET, tinybarToHbar } from './chain.js'
 import type { Decider, Decision } from './decide.js'
 import { check, type Ledger, type Limits, type Pending } from './guard.js'
 import type { AuditLog } from './hcs.js'
@@ -84,11 +84,8 @@ export async function buy(d: AgentDeps, usd: number, decision: Decision, approva
   const hash = await d.wallet.sendTransaction({ to: q.tx.to, data: q.tx.data, value: q.tx.value, gas, account: d.wallet.account, chain: d.wallet.chain })
   const r = await d.pub.waitForTransactionReceipt({ hash })
   if (r.status !== 'success') throw new Error(`swap reverted: ${hashscanTx(hash)}`)
-  // Balance change across the swap's block: HBAR received minus the gas paid in HBAR (testnet pool prices are not market prices).
-  const [before, after] = await Promise.all([d.pub.getBalance({ address: me, blockNumber: r.blockNumber - 1n }), d.pub.getBalance({ address: me, blockNumber: r.blockNumber })])
-  const netTinybar = weibarToTinybarFloor(after) - weibarToTinybarFloor(before)
   d.ledger.record(usd)
-  d.log?.(`bought: ${formatUnits(sellAmount, 6)} USDC -> >= ${tinybarToHbar(q.minBuyAmount)} HBAR (quoted ${tinybarToHbar(q.buyAmount)}), HBAR balance change incl. gas ${tinybarToHbar(netTinybar)}: ${hashscanTx(hash)}`)
+  d.log?.(`bought: ${formatUnits(sellAmount, 6)} USDC -> >= ${tinybarToHbar(q.minBuyAmount)} HBAR (quoted ${tinybarToHbar(q.buyAmount)}): ${hashscanTx(hash)}`)
   const hcs = await d.audit.append({
     v: 1,
     agent: d.name,

@@ -168,6 +168,8 @@ Live on Hedera testnet. Agent account [`0.0.11714644`](https://hashscan.io/testn
 | 3 | Decision: still under the average, but 24h volatility above 8% → halved to **$1.28**; owner's single limit set to $1 → **held for approval** |
 | 4 | Approval: signed by the owner's key `0x6941…17E1` (the agent's key cannot approve itself) |
 | 5 | Execution of the approved buy ([tx](https://hashscan.io/testnet/transaction/0x626e3a00b59b80bd2de092f29f13e678483cc9dfe96a0a2d745727c2c7570b22)) |
+| 6 | Decision by **Gemini 2.5 Flash** (`LlmDecider`): "3.39% below the 7d MA: scaled by 1.34; high 24h volatility (8.07%): halved" → **$1.34**, within limits → execute |
+| 7 | Execution ([tx](https://hashscan.io/testnet/transaction/0x50745373357780444315e860b067d2bc0ff55852478101bfebd8e7a7449106f1)) |
 
 ### How the agent decides
 
