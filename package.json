@@ -8,7 +8,7 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "build:ens-demo": "esbuild apps/ens-demo/src/main.ts --bundle --minify --format=iife --target=es2022 --outfile=apps/ens-demo/app.js"
+    "build:ens-demo": "esbuild apps/ens-demo/src/main.ts --bundle --minify --format=iife --target=es2022 --outfile=apps/ens-demo/app.js && cp apps/ens-demo/index.html apps/ens-demo/app.js docs/"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
