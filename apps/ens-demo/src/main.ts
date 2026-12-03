@@ -44,7 +44,7 @@ async function lookup(name: string) {
   const out = $('result')
   out.innerHTML = '<p class="muted">Reading Sepolia…</p>'
   history.replaceState(null, '', `#${name}`)
-  const id = await readAgent(pub, name).catch(() => null)
+  const id = await readAgent(pub, name, { extraText: ['hedera-account', 'agent-endpoint[hcs]'] }).catch(() => null)
   if (!id) {
     out.innerHTML = `<p class="err">${esc(name)} does not resolve on Sepolia ENSv2.</p>`
     return
@@ -62,6 +62,8 @@ async function lookup(name: string) {
         <div><label>Pays to (ETH record)</label>${id.address ? scan(id.address) : '<span class="muted">unset</span>'}</div>
         <div><label>Resolver (its own)</label>${scan(id.resolver)}</div>
         ${id.text.description ? `<div><label>Description</label>${esc(id.text.description)}</div>` : ''}
+        ${id.text['hedera-account'] ? `<div><label>Hedera account</label><a href="https://hashscan.io/testnet/account/${esc(id.text['hedera-account'])}" target="_blank" rel="noopener">${esc(id.text['hedera-account'])}</a></div>` : ''}
+        ${id.text['agent-endpoint[hcs]'] ? `<div><label>agent-endpoint[hcs] (decision log)</label><a href="${esc(id.text['agent-endpoint[hcs]'])}" target="_blank" rel="noopener">${esc(id.text['agent-endpoint[hcs]'].replace('https://', ''))}</a></div>` : ''}
         ${Object.entries(id.endpoints).map(([k, v]) => `<div><label>agent-endpoint[${esc(k)}]</label><a href="${esc(v!)}" target="_blank" rel="noopener">${esc(v!)}</a></div>`).join('')}
       </div>
     </section>
