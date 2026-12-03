@@ -1,0 +1,16 @@
+{
+  "parent": {
+    "name": "0x4agent.eth",
+    "registry": "0xff012FF3361803976323f848143c51B5B3368e61",
+    "resolver": "0xF974539a475A90d12f9eA2fF95D2caC74d4B6B3D",
+    "registerTx": "0xfa655af4176d95a867b88386adc053e50c73f4597f0bcf72e93d5846dc877f0a",
+    "expiry": "1827874308"
+  },
+  "agents": {
+    "artemis.0x4agent.eth": {
+      "name": "artemis.0x4agent.eth",
+      "resolver": "0x7C8e421dCcEff9112674569095FC5bCFBAE1333f",
+      "registerTx": "0xe87736041dc095d7d5a7f024380d20bd808f32fd6856b2fb9142874053c942fe"
+    }
+  }
+}
