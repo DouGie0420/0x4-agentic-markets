@@ -138,7 +138,7 @@ Records on `artemis.0x4agent.eth`:
 
 **Nothing hard-coded.** The page and the wallet read every value from chain. The only constants are the Universal Resolver and the ENS contract addresses, taken from `ensdomains/contracts-v2` tag `v2-mainnet-deployment-1`.
 
-**Live demo page:** [`apps/ens-demo`](apps/ens-demo). Look up any `*.0x4agent.eth`, see its verified accounts and payment preferences, see what the agent's key may change, and resolve a name to pay it.
+**Live demo page: https://dougie0420.github.io/0x4-agentic-markets/** (source [`apps/ens-demo`](apps/ens-demo)). Look up any `*.0x4agent.eth`, see its verified accounts and payment preferences, see what the agent's key may change, and resolve a name to pay it.
 
 ```bash
 OWNER_KEY=... AGENT_KEY=... npx tsx packages/ens-agent-id/scripts/setup-sepolia.ts   # register parent + agent, prove the permissions
