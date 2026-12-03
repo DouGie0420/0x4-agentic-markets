@@ -26,10 +26,10 @@ describe('ERC-7930 and ENSIP-31 (examples from the ENSIPs)', () => {
     ])
   })
   it('ignores the whole record when one entry is malformed', () => {
-    expect(decodePaymentPreference('0x00010000010100' + '0001000001')).toBeNull()
+    expect(decodePaymentPreference('0x000100000101000001000001')).toBeNull()
   })
   it('builds the ENSIP-25 example key', () => {
-    expect(agentRegistrationKey({ chainId: 1, address: '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432' }, 167)).toBe(
+    expect(agentRegistrationKey({ chainId: 1, address: '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432' }, 167n)).toBe(
       'agent-registration[0x000100000101148004a169fb4a3325136eb29fa0ceb6d2e539a432][167]',
     )
     expect(erc7930(11155111, '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432').startsWith('0x00010000' + '03aa36a7' + '14')).toBe(true)
@@ -46,10 +46,10 @@ describe('ENSIP-28', () => {
   })
   it('matches the ENSIP type hash and Sepolia domain separator', () => {
     expect(keccak256(stringToHex('Consent(bytes32 node,uint256 accountChainId,address account,uint256 expiresAt)'))).toBe('0x8dff32c14409d396587044aa7663b77f60b1d374ec13710f3f0acdc3a810a94d')
-    expect(hashDomain({ domain: { name: 'ENS Name Owned Accounts', version: '1', chainId: 11155111 }, types: { EIP712Domain: [{ name: 'name', type: 'string' }, { name: 'version', type: 'string' }, { name: 'chainId', type: 'uint256' }], ...CONSENT_TYPES } })).toBe(
+    expect(hashDomain({ domain: { name: 'ENS Name Owned Accounts', version: '1', chainId: 11155111n }, types: { EIP712Domain: [{ name: 'name', type: 'string' }, { name: 'version', type: 'string' }, { name: 'chainId', type: 'uint256' }], ...CONSENT_TYPES } })).toBe(
       '0x0e8de794261382cbb6e04b05bebc36d7e32e3461ee7f992d81fb7236a1419cd6',
     )
-    expect(hashDomain({ domain: { name: 'ENS Name Owned Accounts', version: '1', chainId: 1 }, types: { EIP712Domain: [{ name: 'name', type: 'string' }, { name: 'version', type: 'string' }, { name: 'chainId', type: 'uint256' }], ...CONSENT_TYPES } })).toBe(
+    expect(hashDomain({ domain: { name: 'ENS Name Owned Accounts', version: '1', chainId: 1n }, types: { EIP712Domain: [{ name: 'name', type: 'string' }, { name: 'version', type: 'string' }, { name: 'chainId', type: 'uint256' }], ...CONSENT_TYPES } })).toBe(
       '0xefbd5fd6831eeaf1b039217878898cb25c5afb12a1789321e1e4b870d56bdab0',
     )
   })
