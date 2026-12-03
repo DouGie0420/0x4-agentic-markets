@@ -1,0 +1,24 @@
+{
+  "days": {
+    "2026-12-03": 3.8
+  },
+  "pending": [
+    {
+      "id": "c69da16f",
+      "at": "2026-12-03T23:02:06.985Z",
+      "amountUsd": 1.28,
+      "why": "$1.28 is over the $1 single-buy limit",
+      "decision": {
+        "action": "buy",
+        "amountUsd": 1.28,
+        "reasons": [
+          "base buy $2",
+          "price 2.81% under its 7-day average: x1.28",
+          "very volatile (8.01% over 24h): halved"
+        ],
+        "decider": "smart-dca-v1"
+      },
+      "status": "executed"
+    }
+  ]
+}
