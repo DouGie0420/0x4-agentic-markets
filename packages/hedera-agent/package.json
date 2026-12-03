@@ -1,0 +1,8 @@
+{
+  "name": "@0x4/hedera-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "description": "A DeFi agent for the 0x4 AI Wallet on Hedera: reads the market, decides, buys on SaucerSwap within owner limits, logs every decision to HCS."
+}
