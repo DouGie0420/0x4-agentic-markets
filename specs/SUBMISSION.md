@@ -1,0 +1,70 @@
+# ETHGlobal submission (draft for the dashboard)
+
+**Project name:** 0x4 AI Wallet × Agentic Markets
+
+**Short description (≤100 chars):** A live wallet's AI agents get a Uniswap route, ENS identities and a self-deciding Hedera DCA agent
+
+**Track:** Continuity — Ship a Feature
+
+**Description:**
+0x4 is a live self-custody wallet. Every user can run an AI Wallet, an agent that swaps and pays on its own inside limits the owner sets. For Agentic Markets we shipped three features into it.
+- **Uniswap route.** The wallet's swaps now ask the Uniswap Trading API alongside the existing route and take whichever guarantees more. Before signing, the agent decodes Uniswap's calldata itself: documented proxy and router only, plain swap commands, every output to the wallet, our fee only to our fee wallet, exact approvals. Live swap on Sepolia; on five mainnet pairs Uniswap won every time (+0.19–0.25%).
+- **ENS identity.** Each AI Wallet gets a name under 0x4agent.eth on ENSv2 (Sepolia), with these records:
+  - ENSIP-26 agent-context and endpoints;
+  - ENSIP-28 owned accounts, each with an EIP-712 consent signed by the account;
+  - ENSIP-31 payment preferences.
+
+  The owner holds the name. The agent's key is granted one permission on its own PermissionedResolver: updating its status. The live page proves this on chain, and lets anyone pay an agent by name.
+- **Hedera DeFi agent.** Each cycle the agent:
+  - reads HBAR's market (two price sources, averages, RSI, volatility);
+  - decides whether and how much to buy (smart DCA, or an LLM with strict JSON and a rule fallback);
+  - checks the owner's single and daily limits, then buys on SaucerSwap. A buy over a limit is held until the owner signs an approval;
+  - logs every decision, approval and trade to its HCS topic.
+
+  The agent's ENS name links to that topic.
+
+**How it's made:**
+- TypeScript and viem, in three open packages that plug into the closed-source wallet through its existing `SwapAggregator` interface and spending limits.
+- **Uniswap:** Trading API `/quote` and `/swap` with `x-permit2-disabled` and router 2.0. Our own decoder covers the proxy and Universal Router commands, including V4 action plans and `PAY_PORTION`. `integratorFees` carries the wallet's fee. `BestOfAggregator` ranks routes by the minimum the calldata enforces.
+- **ENS:**
+  - ENSv2 contracts on Sepolia: ETHRegistrar commit/reveal in MockUSDC, a VerifiableFactory-deployed UserRegistry for the subnames, and one PermissionedResolver per agent, with `grantSetterRoles` scoped to `setText(agent-context)`;
+  - reads through the Universal Resolver, with ENSIP-28 ecrecover/ERC-1271 checks;
+  - the live page is esbuild-bundled and hosted on GitHub Pages.
+- **Hedera:**
+  - JSON-RPC relay through viem, with careful tinybar vs weibar handling;
+  - SaucerSwap V1 router;
+  - gas limit from the estimate plus 30%, since Hedera charges at least 80% of the limit and a token's first receipt auto-associates it;
+  - Hiero SDK for the HCS topic (submit key = agent key);
+  - owner approvals are EIP-191 signatures checked against the owner's address.
+- Built with Claude Code. The spec and the AI-usage notes are in the repo.
+
+**Links:**
+- Repo: https://github.com/DouGie0420/0x4-agentic-markets
+- Live demo: https://dougie0420.github.io/0x4-agentic-markets/
+- HCS log: https://hashscan.io/testnet/topic/0.0.11720151
+
+**Partner prizes (3):**
+- Uniswap Foundation
+- ENS: Best Integration of AI Agents with ENSv2
+- Hedera: Smartest DeFi Agent
+
+---
+
+# Uniswap hackathon feedback form (draft)
+
+Use the content of [FEEDBACK.md](../FEEDBACK.md). Short answers:
+
+- **What did you build?** A Uniswap route for a live wallet and its AI agents. The Trading API sits behind our swap interface, the agent decodes the calldata itself before signing, and the route competes on the guaranteed output against our existing route.
+- **What worked well?** Two calls from quote to transaction. The `x-permit2-disabled` flow fits approve-then-swap engines exactly. `aggregatedOutputs` is clear. `integratorFees` lets wallets keep their fee.
+- **What was hard / what should change?**
+  1. The API still returns the deprecated proxy `0x02E5…` everywhere we tried.
+  2. `/check_approval` always proposes an unlimited approval.
+  3. With fees, `output.amount` is gross but `minimumAmount` is net.
+  4. The v4 param layout changes between router 2.0 and 2.1.x, undocumented.
+  5. The default router version isn't stated.
+  6. 2.2.0 passes `/quote` and fails `/swap`.
+  7. The 404 error code differs from the docs.
+- **Requests:**
+  - an exact-approval option;
+  - a versioned allowlist endpoint for proxy and router addresses;
+  - published param schemas for each router version.

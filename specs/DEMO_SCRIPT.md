@@ -1,0 +1,77 @@
+# Demo video script (≈3 min 30 s)
+
+Recorded by the founder: own voice, desktop screen recording, 1080p, normal speed.
+Short sentences, meant to be read aloud. **[Screen]** says what to show.
+
+---
+
+### 0:00 – 0:20 · What 0x4 is
+
+**[Screen]** The 0x4 app home screen, then the AI Wallet tab.
+
+> This is 0x4, a self-custody wallet that's already live.
+> Every user can run an AI Wallet: an agent that trades, swaps and pays for things on its own, inside limits the owner sets.
+> For this hackathon we shipped three new features into it. Everything new is open source.
+
+### 0:20 – 1:10 · Uniswap route
+
+**[Screen]** Terminal: `npx tsx packages/uniswap-route/scripts/compare-mainnet.ts`. Let the five lines print.
+
+> First, swaps. Until now, our swaps on EVM chains went through one route.
+> Now the wallet asks Uniswap at the same time and takes whichever guarantees more.
+> Same fee for us on both. On five mainnet pairs, Uniswap wins every time, by about a fifth of a percent.
+
+**[Screen]** Terminal: `live-sepolia.ts` output. Click the swap tx on Etherscan.
+
+> Here is a real swap on Sepolia.
+> An agent signs what it's given, so we don't trust the API's JSON. We decode the transaction itself.
+> It must go through Uniswap's own contracts, pay only our wallet, and use plain swap commands.
+> The approval is exact, and it's reset to zero afterwards.
+
+### 1:10 – 2:10 · ENS identity for agents
+
+**[Screen]** Browser: dougie0420.github.io/0x4-agentic-markets, `artemis.0x4agent.eth`. Scroll slowly.
+
+> Second, identity. Every AI Wallet gets a name, like artemis dot 0x4agent dot eth, on ENS v2.
+> Everything here is read live from the chain.
+> What the agent is and what its limits are. Its accounts on Sepolia and on Hedera, each with a signed consent, verified right here. What it wants to be paid in.
+
+**[Screen]** The "What the agent's own key can change" card.
+
+> Here's the important part. The owner holds the name.
+> The agent's own key can change exactly one thing: its status.
+> This page asks the chain live. Status, allowed. Address, payment record, accounts: refused.
+> So a compromised agent can't redirect its payments.
+
+**[Screen]** "Pay an agent by name", press Resolve.
+
+> And you can pay an agent just by its name.
+
+### 2:10 – 3:20 · Hedera: an agent that decides
+
+**[Screen]** Terminal: `run.ts` printing a decision.
+
+> Third, an agent that makes its own DeFi decisions, on Hedera.
+> Every cycle it reads the market: price, moving averages, RSI, volatility, from two price sources.
+> Then it decides whether to buy HBAR, and how much. It explains every reason.
+> Here: HBAR is under its seven-day average, so it buys a bit more than usual, on SaucerSwap.
+
+**[Screen]** Terminal: `MAX_SINGLE_USD=1 run.ts`, showing "held".
+
+> Now I lower its spending limit to one dollar. Its next decision is over the limit, so it doesn't trade. It asks me.
+
+**[Screen]** Terminal: `approve.ts`.
+
+> I approve with my own key. The agent can't approve itself. Then it executes.
+
+**[Screen]** HashScan topic 0.0.11720151, the five messages.
+
+> Every decision, approval and trade is on the Hedera Consensus Service, in order, for anyone to audit.
+> And the agent's ENS name points straight to this log.
+
+### 3:20 – 3:40 · Close
+
+**[Screen]** GitHub README, top table.
+
+> So that's three features in a live wallet: a better swap route, an identity agents and people can verify, and an agent that decides on its own but stays inside its owner's limits.
+> The code, the transactions and the feedback for Uniswap are all in the repo. Thanks.

@@ -216,6 +216,6 @@ Hedera notes from building this:
 
 This project was built with **Claude Code** (Anthropic). The founder set the product direction and chose the features and prizes; Claude Code wrote the code, tests and docs under that direction.
 
-- Spec / planning: [`specs/SPEC.md`](specs/SPEC.md) (written by Claude Code from the founder's decisions, before any code).
+- Spec / planning: [`specs/SPEC.md`](specs/SPEC.md) (written by Claude Code from the founder's decisions, before any code); demo script [`specs/DEMO_SCRIPT.md`](specs/DEMO_SCRIPT.md); submission text [`specs/SUBMISSION.md`](specs/SUBMISSION.md).
 - AI-written files: everything under `packages/`, plus `FEEDBACK.md` and this README. On-chain addresses were checked against Uniswap's documentation and on-chain code, and API behaviour against live calls. Both are cited in the files.
 - Not AI-generated: the product decisions, prize choice, and the demo video voice-over (recorded by the founder).
