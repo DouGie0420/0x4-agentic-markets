@@ -1,8 +1,168 @@
+diff --git a/gateway/src/walletControl.ts b/gateway/src/walletControl.ts
+index 93d0457a..7531e2a4 100644
+--- a/gateway/src/walletControl.ts
++++ b/gateway/src/walletControl.ts
+@@ -12,6 +12,15 @@
+  *        user's server. Only allowlisted chains and tokens; 404 without a key;
+  *        429 past QUOTES_PER_MINUTE for one account.
+  *
++ *   POST /v1/wallet/uniswap/{quote,swap}
++ *        The Uniswap Trading API (proxy approval flow, Universal Router 2.0)
++ *        with the platform's Uniswap key, for the AI Wallet's BestOfAggregator
++ *        (0x vs Uniswap). Same chain and token allowlists and the same
++ *        per-account quote budget as swap-quote; only the fields a quote
++ *        needs go on. The platform's fee is added here (UNISWAP_FEE_BIPS to
++ *        UNISWAP_FEE_RECIPIENT); a user's server can neither drop nor redirect it.
++ *        The node decodes the returned calldata itself before approving.
++ *
+  *   GET|POST /v1/wallet/jupiter/{quote,price,swap}
+  *        The Solana route service with the platform's Jupiter key (jupiterProxy.ts): users' servers come here
+  *        only when the keyless endpoint refuses, rate-limits or fails. 404 without a key.
+@@ -23,6 +32,8 @@
+  * Settings (environment):
+  *   ZEROX_API_KEY          the platform's 0x key; unset: no swap quotes
+  *   ZEROX_API_URL          default https://api.0x.org
++ *   UNISWAP_API_KEY        the platform's Uniswap Trading API key; unset: no Uniswap route
++ *   UNISWAP_API_URL        default https://trade-api.gateway.uniswap.org/v1
+  *   WALLET_SWAP_CHAINS     chain ids quotes are served for (default "56", BNB Chain)
+  *   WALLET_SWAP_TOKENS     token addresses quotes may name (comma-separated; empty: any)
+  *   WALLET_DENY_ALL        "true" starts with payments stopped platform-wide
+@@ -40,6 +51,11 @@ import { WindowLimiter } from './telegram/concurrency.js'
+ export interface WalletControlSettings {
+   zeroExKey?: string
+   zeroExUrl: string
++  uniswapKey?: string
++  uniswapUrl?: string
++  /** The platform's fee on Uniswap swaps, in bips (UNISWAP_FEE_BIPS, default 75 = LI.FI's EVM rate), and where it goes. */
++  uniswapFeeBips?: number
++  uniswapFeeRecipient?: string
+   swapChains: number[]
+   swapTokens: string[]
+   denyAllAtStart: boolean
+@@ -56,6 +72,10 @@ export function walletControlFrom(env: Record<string, string | undefined>): Wall
+   return {
+     ...(env.ZEROX_API_KEY?.trim() ? { zeroExKey: env.ZEROX_API_KEY.trim() } : {}),
+     zeroExUrl: (env.ZEROX_API_URL?.trim() || 'https://api.0x.org').replace(/\/+$/, ''),
++    ...(env.UNISWAP_API_KEY?.trim() ? { uniswapKey: env.UNISWAP_API_KEY.trim() } : {}),
++    uniswapUrl: (env.UNISWAP_API_URL?.trim() || 'https://trade-api.gateway.uniswap.org/v1').replace(/\/+$/, ''),
++    uniswapFeeBips: Math.min(500, Math.max(0, Number.parseInt(env.UNISWAP_FEE_BIPS ?? '75', 10) || 0)),
++    uniswapFeeRecipient: /^0x[0-9a-fA-F]{40}$/.test(env.UNISWAP_FEE_RECIPIENT?.trim() ?? '') ? env.UNISWAP_FEE_RECIPIENT!.trim() : '0x5F472529166c8897E6FfcC5Aa5258620c7bED338',
+     swapChains: chains,
+     swapTokens: (env.WALLET_SWAP_TOKENS ?? '')
+       .split(',')
+@@ -96,6 +116,8 @@ export class WalletControl {
+       fetch?: Fetch
+       /** Jupiter calls (tests); default the global fetch. */
+       jupiterFetch?: JupiterFetch
++      /** Uniswap calls (tests); default the global fetch. */
++      uniswapFetch?: (url: string, init: RequestInit) => Promise<{ status: number; text(): Promise<string> }>
+       log?: (message: string) => void
+       now?: () => number
+     },
+@@ -129,6 +151,8 @@ export class WalletControl {
+       if (account.disabled) return this.json(res, 403, { error: 'account_disabled', message: 'This account is disabled' })
+       if (pathname === '/v1/wallet/platform' && method === 'GET') return this.json(res, 200, { denyAll: this.state.denyAll, ...(this.state.reason ? { reason: this.state.reason } : {}) })
+       if (pathname === '/v1/wallet/swap-quote' && method === 'GET') return await this.quote(req, res, account.id)
++      if (pathname === '/v1/wallet/uniswap/quote' && method === 'POST') return await this.uniswap(req, res, account.id, 'quote')
++      if (pathname === '/v1/wallet/uniswap/swap' && method === 'POST') return await this.uniswap(req, res, account.id, 'swap')
+       if (pathname === '/v1/wallet/jupiter/quote') return await this.jupiter.handle(req, res, 'quote', method, account.id)
+       if (pathname === '/v1/wallet/jupiter/price') return await this.jupiter.handle(req, res, 'price', method, account.id)
+       if (pathname === '/v1/wallet/jupiter/swap') return await this.jupiter.handle(req, res, 'swap', method, account.id)
+@@ -179,10 +203,73 @@ export class WalletControl {
+     return true
+   }
+ 
++  /** Uniswap Trading API, POST /quote or /swap, with the platform's key. */
++  private async uniswap(req: IncomingMessage, res: ServerResponse, accountId: string, op: 'quote' | 'swap'): Promise<true> {
++    const s = this.deps.settings
++    if (!s.uniswapKey) return this.json(res, 404, { error: 'swap_unavailable', message: 'This route is not available on this platform' })
++    let raw: Record<string, unknown>
++    try {
++      raw = await readBody(req, 256 * 1024)
++    } catch {
++      return this.json(res, 413, { error: 'invalid_request', message: 'Body too large' })
++    }
++    let body: Record<string, unknown>
++    if (op === 'quote') {
++      const chainId = raw.tokenInChainId
++      const tokenIn = raw.tokenIn, tokenOut = raw.tokenOut, swapper = raw.swapper
++      if (!Number.isInteger(chainId) || chainId !== raw.tokenOutChainId || !s.swapChains.includes(chainId as number)) return this.json(res, 400, { error: 'invalid_request', message: 'This chain is not served' })
++      if (![tokenIn, tokenOut, swapper].every((a) => typeof a === 'string' && ADDRESS.test(a)) || raw.type !== 'EXACT_INPUT' || typeof raw.amount !== 'string' || !UINT.test(raw.amount)) {
++        return this.json(res, 400, { error: 'invalid_request', message: 'type EXACT_INPUT, amount, tokenIn, tokenOut and swapper are required' })
++      }
++      if (typeof raw.slippageTolerance !== 'number' || !(raw.slippageTolerance >= 0 && raw.slippageTolerance <= 1)) return this.json(res, 400, { error: 'invalid_request', message: 'slippageTolerance is a percentage, at most 1' })
++      if (s.swapTokens.length && (!s.swapTokens.includes((tokenIn as string).toLowerCase()) || !s.swapTokens.includes((tokenOut as string).toLowerCase()))) {
++        return this.json(res, 400, { error: 'invalid_request', message: 'Only the platform-listed stablecoins can be converted' })
++      }
++      if (!this.quotes.take(accountId)) {
++        res.setHeader('retry-after', String(this.quotes.retryAfterSeconds(accountId)))
++        return this.json(res, 429, { error: 'rate_limited', message: 'Too many quotes; try again in a minute' })
++      }
++      // Only these fields go on; protocols and routing fixed here. The platform's fee (same rate as LI.FI's) is set
++      // here, paid by the router straight to the platform's fee wallet: a user's server can neither drop it nor redirect it.
++      // Asked for by the AI wallet's spot swaps (they carry the platform fee, as on LI.FI); the stablecoin engine asks for
++      // none (its conversions are fee-free and its guard refuses any fee).
++      // The node asks for its own rate (a VIP's is lower); never more than the platform's.
++      const asked = Array.isArray(raw.integratorFees) ? Number((raw.integratorFees[0] as { bips?: unknown } | undefined)?.bips) : NaN
++      const feeBips = raw.integratorFees !== undefined ? Math.min(s.uniswapFeeBips ?? 0, Number.isInteger(asked) && asked >= 0 ? asked : (s.uniswapFeeBips ?? 0)) : 0
++      body = {
++        type: 'EXACT_INPUT', amount: raw.amount, tokenInChainId: chainId, tokenOutChainId: chainId, tokenIn, tokenOut, swapper, slippageTolerance: raw.slippageTolerance, routingPreference: 'BEST_PRICE', protocols: ['V2', 'V3', 'V4'],
++        ...(feeBips > 0 && s.uniswapFeeRecipient ? { integratorFees: [{ recipient: s.uniswapFeeRecipient, bips: feeBips }] } : {}),
++      }
++    } else {
++      const quote = raw.quote
++      if (!quote || typeof quote !== 'object' || Array.isArray(quote)) return this.json(res, 400, { error: 'invalid_request', message: 'quote is required' })
++      body = { quote }
++    }
++    const doFetch = (this.deps.uniswapFetch ?? ((url: string, init: RequestInit) => fetch(url, init))) as (url: string, init: RequestInit) => Promise<{ status: number; text(): Promise<string> }>
++    let upstream: { status: number; text(): Promise<string> }
++    try {
++      upstream = await doFetch(`${s.uniswapUrl ?? 'https://trade-api.gateway.uniswap.org/v1'}/${op}`, {
++        method: 'POST',
++        headers: { 'content-type': 'application/json', accept: 'application/json', 'x-api-key': s.uniswapKey, 'x-permit2-disabled': 'true', 'x-universal-router-version': '2.0' },
++        body: JSON.stringify(body),
++        signal: AbortSignal.timeout(15_000),
++      })
++    } catch (err) {
++      this.deps.log?.(`wallet: uniswap ${op} upstream failed: ${String(err)}`)
++      return this.json(res, 502, { error: 'upstream_unavailable', message: 'The quote service did not answer' })
++    }
++    const text = await upstream.text()
++    // 404 is "no route": passed on so the node reports no_liquidity; other failures are a 502.
++    if (upstream.status !== 200 && upstream.status !== 404) return this.json(res, 502, { error: 'upstream_error', message: `The quote service answered ${upstream.status}` })
++    res.writeHead(upstream.status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'content-length': Buffer.byteLength(text) })
++    res.end(text)
++    return true
++  }
++
+   private async admin(req: IncomingMessage, res: ServerResponse, pathname: string, method: string): Promise<true> {
+     const given = Buffer.from(req.headers.authorization ?? '')
+     if (given.length !== this.adminExpected.length || !timingSafeEqual(given, this.adminExpected)) return this.json(res, 401, { error: 'unauthorized', message: 'Admin token required' })
+-    if (pathname === '/admin/wallet' && method === 'GET') return this.json(res, 200, { ...this.state, swapQuotes: !!this.deps.settings.zeroExKey, jupiter: this.jupiter.configured })
++    if (pathname === '/admin/wallet' && method === 'GET') return this.json(res, 200, { ...this.state, swapQuotes: !!this.deps.settings.zeroExKey, uniswap: !!this.deps.settings.uniswapKey, jupiter: this.jupiter.configured })
+     if (pathname === '/admin/wallet/jupiter-check' && method === 'POST') return this.json(res, 200, await this.jupiter.check())
+     if (pathname === '/admin/wallet/deny-all' && method === 'POST') {
+       const body = await readBody(req)
+@@ -207,12 +294,12 @@ export class WalletControl {
+   }
+ }
+ 
+-async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
++async function readBody(req: IncomingMessage, max = 16_384): Promise<Record<string, unknown>> {
+   const chunks: Buffer[] = []
+   let size = 0
+   for await (const chunk of req) {
+     size += (chunk as Buffer).length
+-    if (size > 16_384) throw new Error('body too large')
++    if (size > max) throw new Error('body too large')
+     chunks.push(chunk as Buffer)
+   }
+   try {
 diff --git a/server/src/payments/aiWallet.ts b/server/src/payments/aiWallet.ts
-index 2281a3c0..163f6418 100644
+index 2281a3c0..a2b3a990 100644
 --- a/server/src/payments/aiWallet.ts
 +++ b/server/src/payments/aiWallet.ts
-@@ -30,7 +30,10 @@ import { createHash, randomBytes } from 'node:crypto'
+@@ -30,7 +30,12 @@ import { createHash, randomBytes } from 'node:crypto'
  import { base58 } from '@scure/base'
  import { getAddress, isAddress, keccak256, parseAbi, type Address, type Hex, type PublicClient } from 'viem'
  import { AmountError, formatAmount, parseAmount } from './amount.js'
@@ -11,28 +171,36 @@ index 2281a3c0..163f6418 100644
 +import { SaucerSwapError, saucerQuote } from './swap/saucerswap.js'
 +import { hbarUsd } from './swap/hederaPrice.js'
 +import type { HederaAuditSink } from './hederaAudit.js'
++import { UNIVERSAL_ROUTER } from './swap/uniswap/addresses.js'
++import type { UniswapAggregator } from './swap/uniswap/uniswap.js'
  import { NATIVE } from './contracts.js'
  import { CounterpartyBook, transferCounterpartyKey, x402CounterpartyKey, type CounterpartyKind, type TaintedStanding } from './counterparties.js'
  import { ERC20_FULL_ABI, approveData, transferData } from './evmWallet.js'
-@@ -265,6 +268,8 @@ export interface AiWalletDeps {
+@@ -265,6 +270,14 @@ export interface AiWalletDeps {
     * route. Without it Solana swaps go through LI.FI as before.
     */
    jupiter?: JupiterClient
++  /**
++   * Uniswap as a second same-chain route on EVM chains (swap/uniswap/, 2026-12-04): asked alongside LI.FI, the route
++   * whose calldata guarantees more wins. Its transaction is decoded before use (proxy/router allowlist, every output to
++   * this wallet, our fee only to our fee wallet). Absent: LI.FI alone, as before.
++   */
++  uniswap?: Pick<UniswapAggregator, 'quote'>
 +  /** Hedera swaps' audit trail on HCS (hederaAudit.ts); absent unless the node configured it. */
 +  hederaAudit?: HederaAuditSink
    /**
     * The owner's own addresses (OWNER_ADDRESS; the Solana one the owner signed for in 取回 / 解除冻结): the only places
     * payOwner (资产划转 after a spot buy) can send to. Never an address a model wrote.
-@@ -379,7 +384,7 @@ interface RouteResult {
+@@ -379,7 +392,7 @@ interface RouteResult {
    checked: CheckedQuote
    /** Our platform fee. */
    feeBps: number
 -  via: 'lifi' | 'jupiter'
-+  via: 'lifi' | 'jupiter' | 'saucerswap'
++  via: 'lifi' | 'jupiter' | 'saucerswap' | 'uniswap'
    /** What the user pays in total (ours, plus LI.FI's own on a LI.FI route). */
    totalFeeBps: number
  }
-@@ -509,7 +514,12 @@ export class AiWalletService {
+@@ -509,7 +522,12 @@ export class AiWalletService {
      let decimals = listed?.decimals
      let priceUsd: number | undefined = stable ? 1 : undefined
      let symbol = listed?.symbol ?? (chain.family === 'solana' ? xstockSymbol(address) ?? '' : '')
@@ -46,7 +214,7 @@ index 2281a3c0..163f6418 100644
        try {
          const t = await this.deps.lifi.token(chain.chainId, native && chain.family === 'evm' ? NATIVE : address)
          decimals ??= t.decimals
-@@ -1012,6 +1022,11 @@ export class AiWalletService {
+@@ -1012,6 +1030,11 @@ export class AiWalletService {
        if (viaJupiter) return viaJupiter
      }
  
@@ -58,10 +226,58 @@ index 2281a3c0..163f6418 100644
      // Destination gas: asked for, or none there yet on a bridge that does not deliver the native coin.
      // 付到存款地址的那一段不顺带换燃料费（钱不回 AI 钱包）。
      let forGas: bigint | undefined
-@@ -1066,6 +1081,42 @@ export class AiWalletService {
+@@ -1024,6 +1047,27 @@ export class AiWalletService {
+       }
+     }
+     const feeBps = input.payTo ? 0 : platformFeeBps(this.deps.lifi.settings, fromChain.chainId)
++    // EVM same-chain: Uniswap quoted at the same time; whichever guarantees more is used (uniswapRoute).
++    const uni = this.deps.uniswap && fromChain.family === 'evm' && toChain.chainId === fromChain.chainId && !input.payTo && UNIVERSAL_ROUTER[fromChain.chainId]
++      ? this.uniswapRoute({ from, to, fromAmount, slippageBps, wallet: fromAddress as Address }).catch((err: unknown) => {
++          this.log(`uniswap route: ${err instanceof Error ? err.message : String(err)}`)
++          return undefined
++        })
++      : undefined
++    let viaLifi: RouteResult
++    try {
++      viaLifi = await this.lifiRoute({ input, fromChain, toChain, from, to, fromAmount, slippageBps, fromAddress, toAddress, forGas, feeBps })
++    } catch (err) {
++      const u = uni ? await uni : undefined
++      if (u) return u
++      throw err
++    }
++    const u = uni ? await uni : undefined
++    return u && u.checked.toAmountMin > viaLifi.checked.toAmountMin ? u : viaLifi
++  }
++
++  private async lifiRoute(a: { input: Omit<SwapInput, 'idempotencyKey'>; fromChain: MultiChainConfig; toChain: MultiChainConfig; from: TokenInfo; to: TokenInfo; fromAmount: bigint; slippageBps: number; fromAddress: string; toAddress: string; forGas: bigint | undefined; feeBps: number }): Promise<RouteResult> {
++    const { input, fromChain, toChain, from, to, fromAmount, slippageBps, fromAddress, toAddress, forGas, feeBps } = a
+     let step: LifiStep
+     try {
+       step = await this.deps.lifi.quote({
+@@ -1066,6 +1110,62 @@ export class AiWalletService {
      return { from, to, fromAmount, slippageBps, ...(forGas ? { forGas } : {}), step, checked, feeBps, via: 'lifi', totalFeeBps: feeBps + lifiFeeBps(this.deps.lifi.settings) }
    }
  
++  /** An EVM same-chain route through the Uniswap Trading API: its calldata decoded and checked (swap/uniswap/uniswap.ts). */
++  private async uniswapRoute(a: { from: TokenInfo; to: TokenInfo; fromAmount: bigint; slippageBps: number; wallet: Address }): Promise<RouteResult> {
++    const q = await this.deps.uniswap!.quote({ chainId: a.from.chainId, sellToken: (a.from.native ? NATIVE : a.from.address) as Address, buyToken: (a.to.native ? NATIVE : a.to.address) as Address, sellAmount: a.fromAmount, taker: a.wallet, slippageBps: a.slippageBps })
++    const usd = (t: TokenInfo, units: bigint) => (t.priceUsd !== undefined ? (Number(units) / 10 ** t.decimals) * t.priceUsd : 0)
++    const fromUsd = usd(a.from, a.fromAmount)
++    const toUsd = usd(a.to, q.buyAmount)
++    const checked: CheckedQuote = {
++      tool: 'uniswap',
++      crossChain: false,
++      toAmount: q.buyAmount,
++      toAmountMin: q.minBuyAmount,
++      fromUsd,
++      toUsd,
++      priceImpactBps: typeof q.api?.priceImpact === 'number' ? Math.round(q.api.priceImpact * 100) : 0,
++      evm: { to: q.tx.to, data: q.tx.data, value: q.tx.value, ...(q.tx.gas ? { gasLimit: q.tx.gas } : {}), ...(q.allowanceTarget ? { spender: q.allowanceTarget } : {}) },
++    }
++    const feeBps = q.decoded?.feeBips ?? 0
++    return { from: a.from, to: a.to, fromAmount: a.fromAmount, slippageBps: a.slippageBps, checked, feeBps, via: 'uniswap', totalFeeBps: feeBps }
++  }
++
 +  /** A Hedera same-chain route through SaucerSwap V1: the router's own quote, a transaction we build, back into the AI wallet. */
 +  private async saucerRoute(a: { from: TokenInfo; to: TokenInfo; fromAmount: bigint; slippageBps: number; wallet: Address }): Promise<RouteResult> {
 +    let q
@@ -101,16 +317,16 @@ index 2281a3c0..163f6418 100644
    /**
     * A Solana same-chain route through Jupiter (jupiter.ts), checked like a LI.FI one: the quote is for exactly what was
     * asked (checkJupiterQuote), its value in and out from the route service's own prices (what is lost beyond our fee is
-@@ -1158,7 +1209,7 @@ export class AiWalletService {
+@@ -1158,7 +1258,7 @@ export class AiWalletService {
        toUsd: q.toUsd.toFixed(2),
        priceImpactBps: q.priceImpactBps,
        // Solana through Jupiter: only our fee, and none when it does not apply to the pair.
 -      ...(r.via === 'jupiter' ? { platformFeeBps: r.feeBps, totalFeeBps: r.totalFeeBps } : feeBreakdown(this.deps.lifi.settings, r.from.chainId)),
-+      ...(r.via === 'jupiter' || r.via === 'saucerswap' ? { platformFeeBps: r.feeBps, totalFeeBps: r.totalFeeBps } : feeBreakdown(this.deps.lifi.settings, r.from.chainId)),
++      ...(r.via === 'jupiter' || r.via === 'saucerswap' || r.via === 'uniswap' ? { platformFeeBps: r.feeBps, totalFeeBps: r.totalFeeBps } : feeBreakdown(this.deps.lifi.settings, r.from.chainId)),
        route: q.tool,
        crossChain: q.crossChain,
        ...(q.durationSec !== undefined ? { seconds: q.durationSec } : {}),
-@@ -1282,8 +1333,25 @@ export class AiWalletService {
+@@ -1282,8 +1382,25 @@ export class AiWalletService {
      return { status: 'quote', summary: this.summary(await this.route(input)) }
    }
  
@@ -200,28 +416,165 @@ index 3ac9f498..76ca3463 100644
    return buildChainConfigs()
  }
 diff --git a/server/src/payments/wiring.ts b/server/src/payments/wiring.ts
-index 8bf9c4ac..b542725c 100644
+index cf942402..eee65a42 100644
 --- a/server/src/payments/wiring.ts
 +++ b/server/src/payments/wiring.ts
-@@ -52,6 +52,7 @@ import { AiSwapService, crossRouteBase, httpCrossRoute } from './aiSwap.js'
+@@ -14,7 +14,7 @@ import { CounterpartyBook } from './counterparties.js'
+ import { PayeeWhitelist } from './payeeWhitelist.js'
+ import { IntentJournal } from './intentJournal.js'
+ import { GuardedKeyHolder } from './keys.js'
+-import { LifiClient, lifiSettingsFromEnv } from './lifi.js'
++import { LifiClient, lifiSettingsFromEnv, platformFeeBps } from './lifi.js'
+ import { JupiterClient, jupiterSettingsFromEnv } from './jupiter.js'
+ import { PerpBookStore, restateRequestFile } from './perps/book.js'
+ import { createWithdrawIpResolver } from './perps/egressIp.js'
+@@ -43,6 +43,8 @@ import { PaymentService, type SiteFetch } from './service.js'
+ import { createPaymentsTelegramHandler } from './telegramDecisions.js'
+ import { PaymentStore } from './store.js'
+ import { NoAggregator, ZeroExAggregator } from './swap/aggregator.js'
++import { BestOfAggregator } from './swap/uniswap/bestOf.js'
++import { UniswapAggregator } from './swap/uniswap/uniswap.js'
+ import { ChainlinkOracle } from './swap/oracle.js'
+ import { SettlerRegistry } from './swap/settler.js'
+ import { FileVault } from './vault.js'
+@@ -50,6 +52,9 @@ import { AiSwapService, crossRouteBase, httpCrossRoute } from './aiSwap.js'
  import { defaultNativeKeep, SpotOrderService } from './spotOrders.js'
  import { WalletRail } from './walletRail.js'
  import { SpendingWalletSecrets } from './walletSecrets.js'
-+import { HederaAudit } from './hederaAudit.js'
++import { sharedHederaAudit } from './hederaAudit.js'
++/** The platform's EVM fee wallet (the 0x4 app's PLATFORM_FEE_EVM, LI.FI's integrator payout). */
++const PLATFORM_FEE_WALLET_EVM = '0x5F472529166c8897E6FfcC5Aa5258620c7bED338' as const
  
  /** The node the BNB Chain wallet searches logs on: WALLET_LOGS_RPC_BSC, 48 Club by default, none when "off".
   *  Not publicnode: it answers 403 at times, and "no logs" for blocks older than its last ~10 000. */
-@@ -288,10 +289,13 @@ export async function createAiWallet(deps: {
+@@ -125,13 +130,22 @@ export function createWallet(deps: {
+   // Every chain the spending wallet lives on: the vault's, then the spend chains.
+   const chains = paymentsConfig ? [...(wallet ? [wallet.chain] : []), ...paymentsConfig.spendChains.map((c) => c.chain)] : []
+   const swap = paymentsConfig?.swap
++  // Both keys are the platform's: quotes come through the gateway's server-scope routes, the node never holds them.
++  const gatewayBase = config.gateway ? config.gateway.baseUrl.replace(/\/+$/, '') : ''
++  const zeroEx = () => new ZeroExAggregator({ url: `${gatewayBase}/wallet/swap-quote`, bearer: config.gateway!.apiKey })
++  const uniswap = () => new UniswapAggregator({ baseUrl: `${gatewayBase}/wallet/uniswap`, bearer: config.gateway!.apiKey })
+   const aggregator =
+-    swap?.aggregator === '0x' && config.gateway
+-      ? // The 0x key is the platform's: quotes come through the gateway's server-scope route.
+-        new ZeroExAggregator({ url: `${config.gateway.baseUrl.replace(/\/+$/, '')}/wallet/swap-quote`, bearer: config.gateway.apiKey })
+-      : new NoAggregator()
++    !config.gateway || !swap || swap.aggregator === 'none'
++      ? new NoAggregator()
++      : swap.aggregator === '0x'
++        ? zeroEx()
++        : swap.aggregator === 'uniswap'
++          ? uniswap()
++          : // "best" (2026-12-04): both asked at once, the higher guaranteed output wins; the swap log keeps the competition.
++            new BestOfAggregator([zeroEx(), uniswap()], { log })
++  const usesZeroEx = swap?.aggregator === '0x' || swap?.aggregator === 'best'
+   // Genuine 0x Settlers come from 0x's registry on the vault's chain, never from a quote.
+-  const settlers = wallet && swap?.aggregator === '0x' ? new SettlerRegistry(createPublicClient({ transport: http(wallet.chain.rpcUrl, { timeout: 15_000, retryCount: 1 }) }), { registry: swap.settlerRegistry, feature: swap.settlerFeature }) : undefined
++  const settlers = wallet && usesZeroEx ? new SettlerRegistry(createPublicClient({ transport: http(wallet.chain.rpcUrl, { timeout: 15_000, retryCount: 1 }) }), { registry: swap.settlerRegistry, feature: swap.settlerFeature }) : undefined
+   const oracle = wallet && swap?.oracles.USDT && swap.oracles.USDC ? ChainlinkOracle.forRpc({ USDT: swap.oracles.USDT, USDC: swap.oracles.USDC }, wallet.chain.rpcUrl) : undefined
+   const platform = config.gateway
+     ? new PlatformSwitch(
+@@ -160,7 +174,7 @@ export function createWallet(deps: {
+       if (!w) evmWallets.set(key, (w = new KeyEvmWallet(address, chain, keys)))
+       return w
+     },
+-    ...(paymentsConfig && swap?.aggregator === '0x'
++    ...(paymentsConfig && swap && swap.aggregator !== 'none'
+       ? {
+           funding: (svc: PaymentService) =>
+             new Funding(svc, {
+@@ -277,10 +291,24 @@ export async function createAiWallet(deps: {
    const ipWhitelist = createWithdrawIpResolver({ transport, envValue: process.env.ASTER_IP_WHITELIST || process.env.SERVER_IP || '', log })
    const client = new AsterAccountClient({ transport, keys: guarded, main: set.evm, agent: set.asterAgent, ipWhitelist })
    let runtime: AiWalletRuntime | undefined
 +  // Hedera swaps on HCS (hederaAudit.ts): only when the node configured the audit account.
-+  const hederaAudit = HederaAudit.fromEnv(process.env, config.dataDir, log)
++  const hederaAudit = sharedHederaAudit(config.dataDir, log)
++  // Uniswap next to LI.FI for the AI wallet's EVM same-chain swaps (2026-12-04): with the node's own UNISWAP_API_KEY
++  // (a test node), or through the gateway's proxy when AI_WALLET_UNISWAP=gateway. The wallet's fee, same rate as on
++  // LI.FI, is paid by the router straight to the platform's fee wallet and checked in the calldata.
++  const uniFeeBps = platformFeeBps(lifi.settings, 1)
++  const uniFee = uniFeeBps > 0 ? { integratorFee: { recipient: PLATFORM_FEE_WALLET_EVM, bips: uniFeeBps } } : {}
++  const walletUniswap = process.env.UNISWAP_API_KEY?.trim()
++    ? new UniswapAggregator({ apiKey: process.env.UNISWAP_API_KEY.trim(), ...uniFee })
++    : process.env.AI_WALLET_UNISWAP === 'gateway' && config.gateway
++      ? new UniswapAggregator({ baseUrl: `${config.gateway.baseUrl.replace(/\/+$/, '')}/wallet/uniswap`, bearer: config.gateway.apiKey, ...uniFee })
++      : undefined
    const wallet: AiWalletService = new AiWalletService({
      journal,
      book,
      keys: guarded,
 +    ...(hederaAudit ? { hederaAudit } : {}),
++    ...(walletUniswap ? { uniswap: walletUniswap } : {}),
      addresses: { evm: set.evm, ...(set.solana ? { solana: set.solana } : {}), ...(set.tron ? { tron: set.tron } : {}) },
      lifi,
      ...(jupiter ? { jupiter } : {}),
+diff --git a/server/src/trading/trader/runtime.ts b/server/src/trading/trader/runtime.ts
+index 68e997e5..3d87eec0 100644
+--- a/server/src/trading/trader/runtime.ts
++++ b/server/src/trading/trader/runtime.ts
+@@ -78,6 +78,7 @@ import { createHistoricalSeeder, type HistoricalSeeder } from './seedPredictions
+ import { computeTrackRecord, isOwnTrade } from './trackRecord.js'
+ import { isSeededPredictionEntry, PRIVATE_PREDICTIONS_FILE, PRIVATE_SEED_PURGE_MARKER, purgeSeededPrivateData } from './privateSeed.js'
+ import { PredictionEvaluator } from './evaluator.js'
++import { getAllChains, isHederaChain } from '../../payments/chains.js'
+ import {
+   cadenceToMinutes,
+   DEFAULT_TRADER_SCHEDULER_SETTINGS,
+@@ -916,7 +917,7 @@ export class TraderRuntime {
+   private reviewing = false
+   private seeding: Promise<void> | undefined
+   /** meme_spot's state as last written to the playbook (undefined: not yet this start). */
+-  private presetsApplied: boolean | undefined
++  private presetsApplied: string | undefined
+   /** The one-time purge of seeded private data is done (or not needed) for this notebook. */
+   private privatePurged = false
+   private active: { readonly handle: TraderRunHandle; readonly trigger: TraderTriggerEvent; readonly startedAt: string } | undefined
+@@ -3242,10 +3243,13 @@ export class TraderRuntime {
+   private async syncPresets(): Promise<void> {
+     if (!this.state.seededAt) return
+     const memeSpot = this.deps.memeSpotOffered?.() === true
+-    if (this.presetsApplied === memeSpot) return
++    // Hedera 现货 only where the AI wallet has Hedera (AI_WALLET_HEDERA): added once, never elsewhere.
++    const hederaSpot = getAllChains().some((c) => isHederaChain(c.chainId))
++    const key = `${memeSpot}|${hederaSpot}`
++    if (this.presetsApplied === key) return
+     try {
+-      await bootstrapPlaybook(this.deps.notebook, { memeSpot })
+-      this.presetsApplied = memeSpot
++      await bootstrapPlaybook(this.deps.notebook, { memeSpot, hederaSpot })
++      this.presetsApplied = key
+     } catch (err) {
+       this.log(`updating the presets failed: ${String(err)}`)
+     }
+diff --git a/server/src/trading/trader/tools.ts b/server/src/trading/trader/tools.ts
+index fcc3d965..85e9fe30 100644
+--- a/server/src/trading/trader/tools.ts
++++ b/server/src/trading/trader/tools.ts
+@@ -27,6 +27,7 @@ import { MAX_LEVERAGE_CEILING } from '../../payments/limits.js'
+ import { levelPrice, MAX_STOP_LOSS_LEVELS, MAX_TAKE_PROFIT_LEVELS, parseLevels, type PerpLevel } from '../../payments/perps/levels.js'
+ import { ASSET_CLASS_ZH, opportunityLeverage, sessionAllowsOpen, STOP_BAND_PCT, type AssetProfile } from '../assetClass.js'
+ import type { CampaignRunner } from '../campaign/runner.js'
++import { currentHederaAudit } from '../../payments/hederaAudit.js'
+ 
+ export interface ToolDescriptor {
+   readonly name: string
+@@ -976,6 +977,18 @@ export async function executeTraderTool(name: string, args: Record<string, unkno
+         } catch (err) {
+           return fail('invalid_data', err instanceof Error ? err.message : String(err))
+         }
++        // Hedera (2026-12-04): every decision about HBAR, a hold included, also goes on the HCS audit trail.
++        if (/HBAR|HEDERA/.test(symbol)) {
++          currentHederaAudit()?.append({
++            kind: 'decision',
++            action: entry.action,
++            symbol,
++            price: entry.price,
++            ...(entry.sizeUsd !== undefined ? { sizeUsd: entry.sizeUsd } : {}),
++            thesis: entry.thesis,
++            by: typeof entry.executionSource === 'object' && entry.executionSource ? String((entry.executionSource as { kind?: unknown }).kind ?? '') : '',
++          })
++        }
+         return { ok: true, target, id: entry.id }
+       }
+       return fail('unknown_target', `Unknown notebook target: ${target}`)

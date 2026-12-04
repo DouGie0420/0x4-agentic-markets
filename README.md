@@ -82,6 +82,7 @@ An agent signs what it is given. So before approving anything, [`decode.ts`](pac
   - The route planner now asks LI.FI and Uniswap in parallel for EVM same-chain swaps and keeps the loser as an automatic fallback.
   - The app approves exactly the sell amount, then sends.
   - The 0x4 server forwards `/quote` and `/swap` with the platform key, which never ships in the app. It forces the fee recipient to 0x4's fee wallet and rate-limits per IP.
+- **AI Wallet spot trades.** The trading agent's own `wallet_swap` on EVM chains now asks LI.FI (the existing route) and Uniswap at once, and the higher calldata-guaranteed output wins. The same 0.75% wallet fee goes straight to 0x4's fee wallet either way. Quoted through the node's real `AiWalletService` on 2026-12-04, Uniswap won on Ethereum, Base, Arbitrum and BNB Chain.
 - **AI Wallet (node + gateway).**
   - The node's swap config gains `aggregator: "uniswap" | "best"`.
   - The node's guard (`checkQuote`) gets a Uniswap branch built on `decodeUniswapSwap`. It rejects any fee on agent conversions and requires the chain's documented router.

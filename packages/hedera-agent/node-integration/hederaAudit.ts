@@ -15,7 +15,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 export interface HederaAuditEntry {
-  kind: 'trade' | 'refused' | 'failed'
+  kind: 'trade' | 'refused' | 'failed' | 'decision'
   [k: string]: unknown
 }
 
@@ -102,3 +102,12 @@ export class HederaAudit implements HederaAuditSink {
     this.o.log(`hedera audit: #${r.topicSequenceNumber?.toString() ?? '?'} on ${topic}`)
   }
 }
+
+/** One audit trail per process: the wallet (wiring.ts) creates it, the trader's journal (trader/tools.ts) reuses it. */
+let shared: HederaAudit | undefined | null = null
+export function sharedHederaAudit(dataDir: string, log: (line: string) => void): HederaAudit | undefined {
+  if (shared === null) shared = HederaAudit.fromEnv(process.env, dataDir, log)
+  return shared
+}
+/** The process's audit trail if the wallet set one up; undefined otherwise (never creates one). */
+export const currentHederaAudit = (): HederaAudit | undefined => shared ?? undefined
