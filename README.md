@@ -58,21 +58,21 @@ BSC       50 USDT -> USDC  | min out: lifi 49.1856…   vs  uniswap 49.3085…  
 
 ### Where the Uniswap API is used (exact lines)
 
-- `POST /quote` and `POST /swap`, `EXACT_INPUT`, V2+V3+V4, `BEST_PRICE`: [`uniswap.ts#L107`](packages/uniswap-route/src/uniswap.ts#L107)
-- Proxy-approval flow (`x-permit2-disabled`) and pinned router 2.0: [`uniswap.ts#L82`](packages/uniswap-route/src/uniswap.ts#L82)
-- Only `CLASSIC` (on-chain AMM) routes accepted: [`uniswap.ts#L126`](packages/uniswap-route/src/uniswap.ts#L126)
-- `integratorFees` for the wallet's own fee: [`uniswap.ts#L123`](packages/uniswap-route/src/uniswap.ts#L123)
-- The calldata, not the JSON, decides: decode at [`uniswap.ts#L143`](packages/uniswap-route/src/uniswap.ts#L143), proxy/router allowlist at [`#L149`](packages/uniswap-route/src/uniswap.ts#L149), guaranteed minimum at [`#L161`](packages/uniswap-route/src/uniswap.ts#L161)
+- `POST /quote` and `POST /swap`, `EXACT_INPUT`, V2+V3+V4, `BEST_PRICE`: [`uniswap.ts#L125`](packages/uniswap-route/src/uniswap.ts#L125)
+- Proxy-approval flow (`x-permit2-disabled`) and pinned router 2.1.2: [`uniswap.ts#L89`](packages/uniswap-route/src/uniswap.ts#L89)
+- Only `CLASSIC` (on-chain AMM) routes accepted: [`uniswap.ts#L139`](packages/uniswap-route/src/uniswap.ts#L139)
+- `integratorFees` for the wallet's own fee: [`uniswap.ts#L136`](packages/uniswap-route/src/uniswap.ts#L136)
+- The calldata, not the JSON, decides: decode at [`uniswap.ts#L156`](packages/uniswap-route/src/uniswap.ts#L156), proxy/router allowlist at [`#L161`](packages/uniswap-route/src/uniswap.ts#L161), guaranteed minimum at [`#L174`](packages/uniswap-route/src/uniswap.ts#L174)
 
 ### Why decode the calldata
 
-An agent signs what it is given. So before approving anything, [`decode.ts`](packages/uniswap-route/src/decode.ts#L126) reads the transaction:
+An agent signs what it is given. So before approving anything, [`decode.ts`](packages/uniswap-route/src/decode.ts#L210) reads the transaction:
 
-- **Proxy and router.** The transaction must call the swap proxy (ERC-20 in) or the chain's Universal Router 2.0 (ETH in), and the proxy must forward to that router. Addresses come from Uniswap's docs, [`addresses.ts`](packages/uniswap-route/src/addresses.ts#L20).
-- **Plain swaps only.** Allowed commands: V2/V3 exact-in, V4 swap, wrap, unwrap, sweep. `TRANSFER`, Permit2 commands, position management and the allow-revert flag are refused. V4 plans are decoded down to their actions ([`decodeV4`](packages/uniswap-route/src/decode.ts#L225)).
+- **Proxy and router.** The transaction must call the swap proxy (ERC-20 in) or the chain's Universal Router 2.1.2 (ETH in), and the proxy must forward to that router. Addresses come from Uniswap's docs, [`addresses.ts`](packages/uniswap-route/src/addresses.ts#L30).
+- **Plain swaps only.** Allowed commands: V2/V3 exact-in, V4 swap, wrap, unwrap, sweep. `TRANSFER`, Permit2 commands, position management and the allow-revert flag are refused. V4 plans are decoded down to their actions ([`decodeV4`](packages/uniswap-route/src/decode.ts#L329)), and each input must be the canonical encoding of what was read.
 - **Every output pays the wallet.** `MSG_SENDER` counts as the wallet only on a direct call; through the proxy it would be the proxy, so it is refused.
-- **The fee goes only to our own fee wallet**, at most the configured bips ([`PAY_PORTION`](packages/uniswap-route/src/decode.ts#L202)).
-- **The guaranteed output is computed from the legs' minimums** and is what the owner's slippage cap is checked against.
+- **The fee goes only to our own fee wallet**, at most the configured bips ([`PAY_PORTION`](packages/uniswap-route/src/decode.ts#L197)).
+- **The guaranteed output counts only what provably reaches the wallet**: a leg's minimum paid to it directly, a sweep's or unwrap's minimum, and in V4 plans the takes to it, tracked per currency in action order. A V4 plan whose output is left to fixed-amount takes is refused. This is what the owner's slippage cap is checked against.
 
 [`BestOfAggregator`](packages/uniswap-route/src/bestOf.ts#L27) asks all routes in parallel and picks the highest **guaranteed** output, not the advertised one ([`#L73`](packages/uniswap-route/src/bestOf.ts#L73)). Ties keep the incumbent. Every quote carries the competition for the swap log.
 

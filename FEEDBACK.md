@@ -7,7 +7,7 @@ Everything below was observed on the live API with our own key; request IDs are 
 
 - `POST /quote` and `POST /swap`, `EXACT_INPUT`, `protocols: ["V2","V3","V4"]`, `routingPreference: BEST_PRICE`
 - `x-permit2-disabled: true` (proxy approval flow): our AI Wallet's key policy forbids holding a signature between quote and swap, and its engine already does exact approve → swap → reset.
-- `x-universal-router-version: 2.0`, pinned, because we decode the calldata ourselves.
+- `x-universal-router-version: 2.1.2`, pinned, because we decode the calldata ourselves (we started on 2.0, which was sunset on 2026-10-21; see 8).
 - `integratorFees` (one entry, 75 bips) for the main wallet's own swap fee.
 - Chains: Sepolia (live swaps), Ethereum, Base, Arbitrum, BNB Chain (quotes).
 
@@ -34,6 +34,8 @@ Everything below was observed on the live API with our own key; request IDs are 
 6. **2.2.0 is accepted by `/quote` but refused by `/swap`.** `x-universal-router-version: 2.2.0` is in the accepted list and `/quote` answers 200. `/swap` then says "Universal Router 2.2.0 is only supported for permissioned swaps" (requestId `3920162b0128edf493d5c586687c1ef3`). Rejecting it at `/quote`, or noting it in the header doc, would save a round trip.
 
 7. **The 404 error code differs from the docs.** The reference lists 404 as `ResourceNotFound`. "No route" actually comes back as `{"errorCode":"NoRouteFoundError"}`. We match both.
+
+8. **Moving from 2.0 to 2.1.2 changed more than the layout.** Besides `minHopPriceX36`, the integrator fee is now `PAY_PORTION_FULL_PRECISION` (`0x07`, 1e18 = 100%) instead of `PAY_PORTION` (`0x06`, bips). A decoder that allowlists commands refuses every fee-bearing swap until it learns the new command. Every `/swap` answer also ends with a 22-byte tag after the ABI payload (it starts with ASCII `unix`), on 2.0 and 2.1.2 alike. It does not change execution, but a strict decoder that checks the encoding refuses it unless told. Neither is mentioned in the sunset notice or the supported-chains page.
 
 ## Requests
 

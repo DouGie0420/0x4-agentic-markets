@@ -10,8 +10,12 @@
  *     swap proxy. The wallet's engine already does exact approvals and never
  *     holds signatures for later; Permit2 would need an EIP-712 signature
  *     held between quote and swap, which the AI Wallet's key policy forbids.
- *   - `x-universal-router-version: 2.0`: pins the calldata layout the
- *     decoder reads.
+ *   - `x-universal-router-version: 2.1.2`: pins the calldata layout the
+ *     decoder reads (2.0 and 2.1.1 were sunset on 2026-10-21).
+ *
+ * Requests never follow redirects (`redirect: 'error'`), so the API key is
+ * only ever sent to the configured host, and an upstream error body is never
+ * passed on: only its status and a short error code are reported.
  *
  * Nothing from the API's JSON is trusted for safety. The transaction is
  * decoded (decode.ts) and must:
@@ -34,7 +38,10 @@ import { DecodeError, decodeUniswapSwap, type DecodedUniswapSwap } from './decod
 
 export const UNISWAP_API = 'https://trade-api.gateway.uniswap.org/v1'
 
-type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal }) => Promise<{ status: number; json(): Promise<unknown> }>
+type Fetch = (
+  url: string,
+  init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal; redirect?: 'error' },
+) => Promise<{ status: number; json(): Promise<unknown> }>
 
 export interface UniswapAggregatorOptions {
   /** Trading API base: Uniswap's own, or the 0x4 gateway proxy in front of it. */
@@ -92,6 +99,8 @@ export class UniswapAggregator implements SwapAggregator {
         headers,
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(this.opts.timeoutMs ?? 15_000),
+        // The key must never follow a redirect to another host.
+        redirect: 'error',
       })
     } catch (err) {
       throw new AggregatorError('unavailable', `Uniswap did not answer: ${String(err).slice(0, 120)}`)
@@ -100,7 +109,11 @@ export class UniswapAggregator implements SwapAggregator {
     if (res.status === 404 && json && /NoRoute|No.?Quote|NO_ROUTE/i.test(String(json.errorCode ?? json.detail ?? ''))) {
       throw new AggregatorError('no_liquidity', 'Uniswap has no route for this pair and amount')
     }
-    if (res.status !== 200 || !json) throw new AggregatorError('unavailable', `Uniswap answered ${res.status}${json?.errorCode ? ` (${String(json.errorCode)})` : ''}`)
+    if (res.status !== 200 || !json) {
+      // Only a short, plain error code is echoed; never the upstream body.
+      const code = typeof json?.errorCode === 'string' && /^[A-Za-z0-9_]{1,64}$/.test(json.errorCode) ? ` (${json.errorCode})` : ''
+      throw new AggregatorError('unavailable', `Uniswap answered ${res.status}${code}`)
+    }
     return json
   }
 

@@ -1,0 +1,177 @@
+{
+ "request": {
+  "routerVersion": "2.1.2",
+  "permit2Disabled": true,
+  "chainId": 11155111,
+  "tokenIn": "0x0000000000000000000000000000000000000000",
+  "tokenOut": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+  "amount": "1000000000000000",
+  "swapper": "0x7D04D33777E1c12DA9B6d04ad2a7009A815Fc6F9",
+  "integratorFees": [
+   {
+    "recipient": "0x5F472529166c8897E6FfcC5Aa5258620c7bED338",
+    "bips": 75
+   }
+  ],
+  "slippageTolerance": 0.5
+ },
+ "recordedAt": "2026-12-04T11:15:02.205Z",
+ "quote": {
+  "status": 200,
+  "body": {
+   "requestId": "3ab3ebfb70d9da9a8ce15a653afb303e",
+   "routing": "CLASSIC",
+   "isTokenApprovalApplicable": false,
+   "permitData": null,
+   "permitTransaction": null,
+   "quote": {
+    "chainId": 11155111,
+    "swapper": "0x7D04D33777E1c12DA9B6d04ad2a7009A815Fc6F9",
+    "tradeType": "EXACT_INPUT",
+    "route": [
+     [
+      {
+       "type": "v3-pool",
+       "address": "0xFeEd501c2B21D315F04946F85fC6416B640240b5",
+       "tokenIn": {
+        "address": "0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14",
+        "chainId": 11155111,
+        "symbol": "WETH",
+        "decimals": "18"
+       },
+       "tokenOut": {
+        "address": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+        "chainId": 11155111,
+        "symbol": "USDC",
+        "decimals": "6"
+       },
+       "sqrtRatioX96": "364986682570097180825627005193727",
+       "liquidity": "879618228743490",
+       "tickCurrent": "168714",
+       "fee": "100",
+       "amountIn": "1000000000000000",
+       "amountOut": "46750371"
+      }
+     ]
+    ],
+    "input": {
+     "amount": "1000000000000000",
+     "token": "0x0000000000000000000000000000000000000000",
+     "maximumAmount": "1000000000000000"
+    },
+    "output": {
+     "amount": "47103648",
+     "token": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+     "recipient": "0x7D04D33777E1c12DA9B6d04ad2a7009A815Fc6F9",
+     "minimumAmount": "46516619"
+    },
+    "slippage": 0.5,
+    "priceImpact": 0.03,
+    "priceDifference": 0.03,
+    "gasFee": "200001233400000",
+    "gasFeeUSD": "0.00013424874575598329",
+    "gasFeeQuote": "134",
+    "gasUseEstimate": "200000",
+    "routeString": "[v3] 100.00% = [0.01%] 0xFeEd501c2B21D315F04946F85fC6416B640240b5",
+    "blockNumber": "12269163",
+    "quoteId": "01a240c3-bfbb-8000-a170-c83081c10100",
+    "maxFeePerGas": "1000006167",
+    "maxPriorityFeePerGas": "999982841",
+    "txFailureReasons": [
+     "SIMULATION_ERROR"
+    ],
+    "gasEstimates": [
+     {
+      "type": "eip1559",
+      "strategy": {
+       "limitInflationFactor": 1.15,
+       "priceInflationFactor": 1,
+       "percentileThresholdFor1559Fee": 25,
+       "minPriorityFeeGwei": 1,
+       "maxPriorityFeeGwei": 1.8,
+       "baseFeeMultiplier": 1.05,
+       "baseFeeHistoryWindow": 100,
+       "minPriorityFeeRatioOfBaseFee": 0.2,
+       "thresholdToInflateLastBlockBaseFee": 0
+      },
+      "gasLimit": "299000",
+      "gasFee": "299001843933000",
+      "maxPriorityFeePerGas": "999982841",
+      "maxFeePerGas": "1000006167"
+     }
+    ],
+    "aggregatedOutputs": [
+     {
+      "amount": "46750371",
+      "token": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+      "recipient": "0x7D04D33777E1c12DA9B6d04ad2a7009A815Fc6F9",
+      "bps": 9925,
+      "minAmount": "46516619"
+     },
+     {
+      "amount": "353277",
+      "token": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+      "recipient": "0x5F472529166c8897E6FfcC5Aa5258620c7bED338",
+      "bps": 75,
+      "fee": "INTEGRATOR",
+      "minAmount": "351510"
+     }
+    ],
+    "routeGraph": {
+     "pools": [
+      {
+       "protocol": "WRAP",
+       "tokenIn": {
+        "address": "0x0000000000000000000000000000000000000000",
+        "chainId": 11155111,
+        "symbol": "ETH",
+        "decimals": "18"
+       },
+       "tokenOut": {
+        "address": "0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14",
+        "chainId": 11155111,
+        "symbol": "WETH",
+        "decimals": "18"
+       },
+       "shareOfInputBps": 10000
+      },
+      {
+       "protocol": "V3",
+       "address": "0xFeEd501c2B21D315F04946F85fC6416B640240b5",
+       "fee": "100",
+       "tokenIn": {
+        "address": "0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14",
+        "chainId": 11155111,
+        "symbol": "WETH",
+        "decimals": "18"
+       },
+       "tokenOut": {
+        "address": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+        "chainId": 11155111,
+        "symbol": "USDC"
+       },
+       "shareOfInputBps": 10000
+      }
+     ]
+    }
+   }
+  }
+ },
+ "swap": {
+  "status": 200,
+  "body": {
+   "requestId": "436bfa5724ac108be0d18bbfcbecc212",
+   "gasFee": "200001233400000",
+   "swap": {
+    "to": "0x7E4f6c5e954Da5c61B3423D81E2277431Ac043f3",
+    "from": "0x7D04D33777E1c12DA9B6d04ad2a7009A815Fc6F9",
+    "data": "0x3593564c000000000000000000000000000000000000000000000000000000000000006000000000000000000000000000000000000000000000000000000000000000a0000000000000000000000000000000000000000000000000000000006b12a7bd00000000000000000000000000000000000000000000000000000000000000040b000704000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000e0000000000000000000000000000000000000000000000000000000000000024000000000000000000000000000000000000000000000000000000000000002c00000000000000000000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000038d7ea4c680000000000000000000000000000000000000000000000000000000000000000140000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000038d7ea4c68000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000120000000000000000000000000000000000000000000000000000000000000002bfff9976782d46cc05630d1f6ebab18b2324d6b140000641c7d4b196cb0c7b01d743fbc6116a902379c7238000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000600000000000000000000000001c7d4b196cb0c7b01d743fbc6116a902379c72380000000000000000000000005f472529166c8897e6ffcc5aa5258620c7bed338000000000000000000000000000000000000000000000000001aa535d3d0c00000000000000000000000000000000000000000000000000000000000000000600000000000000000000000001c7d4b196cb0c7b01d743fbc6116a902379c72380000000000000000000000007d04d33777e1c12da9b6d04ad2a7009a815fc6f90000000000000000000000000000000000000000000000000000000002c5c98b756e6978000001a240c3bfbb8000a170c83081c10100",
+    "value": "0x038d7ea4c68000",
+    "chainId": 11155111,
+    "gasLimit": "260000",
+    "maxFeePerGas": "1000006167",
+    "maxPriorityFeePerGas": "999982841"
+   }
+  }
+ }
+}

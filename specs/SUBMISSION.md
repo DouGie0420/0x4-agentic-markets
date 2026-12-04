@@ -25,7 +25,7 @@
 
 **How it's made:**
 - TypeScript and viem, in three open packages that plug into the closed-source wallet through its existing `SwapAggregator` interface and spending limits.
-- **Uniswap:** Trading API `/quote` and `/swap` with `x-permit2-disabled` and router 2.0. Our own decoder covers the proxy and Universal Router commands, including V4 action plans and `PAY_PORTION`. `integratorFees` carries the wallet's fee. `BestOfAggregator` ranks routes by the minimum the calldata enforces.
+- **Uniswap:** Trading API `/quote` and `/swap` with `x-permit2-disabled` and router 2.1.2. Our own decoder covers the proxy and Universal Router commands, including V4 action plans and `PAY_PORTION`/`PAY_PORTION_FULL_PRECISION`. `integratorFees` carries the wallet's fee. `BestOfAggregator` ranks routes by the minimum the calldata enforces.
 - **ENS:**
   - ENSv2 contracts on Sepolia: ETHRegistrar commit/reveal in MockUSDC, a VerifiableFactory-deployed UserRegistry for the subnames, and one PermissionedResolver per agent, with `grantSetterRoles` scoped to `setText(agent-context)`;
   - reads through the Universal Resolver, with ENSIP-28 ecrecover/ERC-1271 checks;
