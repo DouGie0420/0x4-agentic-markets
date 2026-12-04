@@ -1,0 +1,76 @@
+{
+  "net": "sepolia",
+  "chainIdHex": "0xaa36a7",
+  "rpc": "https://ethereum-sepolia-rpc.publicnode.com",
+  "explorer": "https://sepolia.etherscan.io",
+  "parent": "memetest420.eth",
+  "registry": "0x980432ff0Bd49B3A42e7d20D3d0F33F13d51fBB3",
+  "resolver": "0xe20cf19f214371D3Be008D20F6986090a71aD11f",
+  "admin": "0x7D04D33777E1c12DA9B6d04ad2a7009A815Fc6F9",
+  "registrar": "0x9DcA2513F71e800479c70c86E58f747864C5F541",
+  "attach": {
+    "to": "0xd4ebcbbdf463c9c45784603db0ddd499bc44a8b4",
+    "data": "0x341ec5599b61f2786b9aeb09a2a8a16fca490cb477bb0bce46c96f4a8769ee6ff45befca000000000000000000000000980432ff0bd49b3a42e7d20d3d0f33f13d51fbb3"
+  },
+  "getSubregistry": {
+    "to": "0xd4ebcbbdf463c9c45784603db0ddd499bc44a8b4",
+    "data": "0x35af62160000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000000b6d656d6574657374343230000000000000000000000000000000000000000000"
+  },
+  "parentOwner": {
+    "to": "0xd4ebcbbdf463c9c45784603db0ddd499bc44a8b4",
+    "data": "0x44c9af289b61f2786b9aeb09a2a8a16fca490cb477bb0bce46c96f4a8769ee6ff45befca"
+  },
+  "implSlot": "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc",
+  "registryImpl": "0x9bd8a88719068d09ecee662f36c0e3856708366a",
+  "resolverImpl": "0x115eb53f0c60696633855f90b138178fb40b2b2c",
+  "checks": [
+    {
+      "label": "You hold every role on the subname registry",
+      "call": {
+        "to": "0x980432ff0Bd49B3A42e7d20D3d0F33F13d51fBB3",
+        "data": "0x781ef8db11111111111111111111111111111111111111111111111111111111111111110000000000000000000000007d04d33777e1c12da9b6d04ad2a7009a815fc6f9"
+      },
+      "expect": true
+    },
+    {
+      "label": "You hold every role on the shared resolver",
+      "call": {
+        "to": "0xe20cf19f214371D3Be008D20F6986090a71aD11f",
+        "data": "0x781ef8db11111111111111111111111111111111111111111111111111111111111111110000000000000000000000007d04d33777e1c12da9b6d04ad2a7009a815fc6f9"
+      },
+      "expect": true
+    },
+    {
+      "label": "The server key can issue and renew names",
+      "call": {
+        "to": "0x980432ff0Bd49B3A42e7d20D3d0F33F13d51fBB3",
+        "data": "0x781ef8db00000000000000000000000000000000000000000000000000000000000101010000000000000000000000009dca2513f71e800479c70c86e58f747864c5f541"
+      },
+      "expect": true
+    },
+    {
+      "label": "The server key cannot grant itself registry roles",
+      "call": {
+        "to": "0x980432ff0Bd49B3A42e7d20D3d0F33F13d51fBB3",
+        "data": "0x781ef8db00000000000000000000000000000001000000000000000000000000000000000000000000000000000000009dca2513f71e800479c70c86e58f747864c5f541"
+      },
+      "expect": false
+    },
+    {
+      "label": "The server key can write address and text records",
+      "call": {
+        "to": "0xe20cf19f214371D3Be008D20F6986090a71aD11f",
+        "data": "0x781ef8db00000000000000000000000000000000000000000000000000000000000000110000000000000000000000009dca2513f71e800479c70c86e58f747864c5f541"
+      },
+      "expect": true
+    },
+    {
+      "label": "The server key cannot grant itself resolver roles",
+      "call": {
+        "to": "0xe20cf19f214371D3Be008D20F6986090a71aD11f",
+        "data": "0x781ef8db00000000000000000000000000000001000000000000000000000000000000000000000000000000000000009dca2513f71e800479c70c86e58f747864c5f541"
+      },
+      "expect": false
+    }
+  ]
+}
