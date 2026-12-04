@@ -166,6 +166,11 @@ The trader reads the market with its existing tools (weekly and daily direction,
 - Its decision and trade log (HCS): [`0.0.11720746`](https://hashscan.io/testnet/topic/0.0.11720746)
 - The ENS name `artemis.0x4agent.eth` links to both.
 
+What is on that topic so far (2026-12-04, all from the live node):
+- #1, #2: a sell and a buy through the node's real `AiWalletService` on SaucerSwap, both confirmed;
+- #3: a buy over the owner's single-spend ceiling, refused by the wallet before anything was signed;
+- #4: the trader's own hourly run: daily bias short, RSI 29, about 3% above major support, so by the playbook it neither buys nor sells, and it logs why (the agent writes in its owner's language, Chinese).
+
 The rest of this section describes `packages/hedera-agent`, a self-contained version of the same loop that anyone can run with one testnet key. It has a rule-based or LLM decider, the same owner-limit guard, owner-signed approvals, and its own HCS topic. We built it first, and it is the reproducible reference.
 
 **What it does.** Each cycle, the AI Wallet's Hedera agent:
