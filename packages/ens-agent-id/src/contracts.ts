@@ -17,11 +17,28 @@ export const SEPOLIA_ENSV2 = {
   mockUsdc: '0x240b0316df57887dbbe58b586508b19e633a14aa',
 } as const satisfies Record<string, Address | number>
 
+/**
+ * ENSv2 on Ethereum mainnet: docs.ens.domains/learn/deployments (ENSv2 table), checked to have code on mainnet
+ * on 2026-12-04. 420meme.eth is registered here (ETHRegistry owner = the owner's EOA).
+ */
+export const MAINNET_ENSV2 = {
+  chainId: 1,
+  ethRegistrar: '0xd6d8369e55c94ae8afa714e6cf7ab5be54d5cc81',
+  ethRegistry: '0xf60aba43e1f7f3dab1186ff03b561401c9df85e2',
+  universalResolver: '0xeeeeeeee14d718c2b47d9923deab1335e144eeee',
+  verifiableFactory: '0x77510ba162dfea3d8989e3f0928a691b345730d2',
+  permissionedResolverImpl: '0x565b0f456a04ac9b48758190e90030623cff57c5',
+  userRegistryImpl: '0xfaa23592aca10a6d8875b18ea86954e8eb6d8d72',
+} as const satisfies Record<string, Address | number>
+
+export type EnsV2Deployment = { chainId: number; ethRegistry: Address; universalResolver: Address; verifiableFactory: Address; permissionedResolverImpl: Address; userRegistryImpl: Address }
+
 /** EnhancedAccessControl role bits (contracts-v2 script/deploy-constants.ts). */
 export const ROLES = {
   ALL: 0x1111111111111111111111111111111111111111111111111111111111111111n,
-  REGISTRY: { REGISTRAR: 1n << 0n, SET_PARENT: 1n << 8n, RENEW: 1n << 16n, SET_SUBREGISTRY: 1n << 20n, SET_RESOLVER: 1n << 24n, CAN_TRANSFER: 1n << 28n },
-  RESOLVER: { SET_ADDRESS: 1n << 0n, SET_TEXT: 1n << 4n, SET_DATA: 1n << 24n },
+  // contracts-v2 RegistryRolesLib / PermissionedResolverLib (tag v2-mainnet-deployment-1)
+  REGISTRY: { REGISTRAR: 1n << 0n, REGISTER_RESERVED: 1n << 4n, SET_PARENT: 1n << 8n, UNREGISTER: 1n << 12n, RENEW: 1n << 16n, SET_SUBREGISTRY: 1n << 20n, SET_RESOLVER: 1n << 24n, CAN_TRANSFER: 1n << 28n },
+  RESOLVER: { SET_ADDRESS: 1n << 0n, SET_TEXT: 1n << 4n, SET_DATA: 1n << 24n, LINK: 1n << 28n },
   admin: (r: bigint) => r << 128n,
 } as const
 
@@ -48,6 +65,10 @@ export const REGISTRY_ABI = parseAbi([
   'function ownerOf(uint256 tokenId) view returns (address)',
   'function getState(uint256 anyId) view returns ((uint8 status, uint64 expiry, address latestOwner, uint256 tokenId, uint256 resource) state)',
   'function setResolver(uint256 anyId, address resolver)',
+  'function setSubregistry(uint256 anyId, address subregistry)',
+  'function grantRootRoles(uint256 roleBitmap, address account) returns (bool)',
+  'function hasRootRoles(uint256 roleBitmap, address account) view returns (bool)',
+  'function renew(uint256 anyId, uint64 newExpiry)',
 ])
 
 export const RESOLVER_ABI = parseAbi([

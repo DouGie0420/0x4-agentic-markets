@@ -28,7 +28,7 @@ if (mode === 'typed') {
   const expiresAt = BigInt(rest[0] as string)
   const signature = rest[1] as Hex
   const td = consentTypedData({ node: namehash(NAME), recordsChainId: 11155111, accountChainId: CHAIN, account, expiresAt })
-  const signer = await recoverTypedDataAddress({ ...(td as Parameters<typeof recoverTypedDataAddress>[0]), signature })
+  const signer = await recoverTypedDataAddress({ ...(td as unknown as Parameters<typeof recoverTypedDataAddress>[0]), signature })
   if (signer !== account) throw new Error(`consent signed by ${signer}, not ${account}`)
   const pk = process.env.OWNER_KEY
   if (!pk) throw new Error('Set OWNER_KEY')
