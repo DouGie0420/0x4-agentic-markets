@@ -152,6 +152,21 @@ npm run build:ens-demo && npx serve apps/ens-demo                               
 
 ## Feature 3: a DeFi agent that decides for itself on Hedera
 
+**The agent is 0x4's own.** On Hedera, the decisions are made by the **0x4 AI Wallet's existing trading agent**, the same agent, strategy engine and owner limits that run every user's AI Wallet. It runs on a live node (`.68`, Hedera testnet). For the hackathon we gave the AI Wallet a new chain:
+- Hedera in the wallet;
+- SaucerSwap as its route;
+- HBAR pricing for the owner's ceilings;
+- an HCS audit trail of every swap request;
+- a "Hedera spot" playbook for the trader.
+
+The trader reads the market with its existing tools (weekly and daily direction, major support zones, Fibonacci retracements, RSI, news) and trades through its existing `wallet_swap` tool. The wallet refuses anything over the owner's limits. Details and the new node code: [`packages/hedera-agent/node-integration`](packages/hedera-agent/node-integration).
+
+- Node AI wallet on Hedera testnet: [`0.0.11722604`](https://hashscan.io/testnet/account/0.0.11722604)
+- Its decision and trade log (HCS): [`0.0.11720746`](https://hashscan.io/testnet/topic/0.0.11720746)
+- The ENS name `artemis.0x4agent.eth` links to both.
+
+The rest of this section describes `packages/hedera-agent`, a self-contained version of the same loop that anyone can run with one testnet key. It has a rule-based or LLM decider, the same owner-limit guard, owner-signed approvals, and its own HCS topic. We built it first, and it is the reproducible reference.
+
 **What it does.** Each cycle, the AI Wallet's Hedera agent:
 1. reads the market;
 2. decides whether to buy HBAR and how much (a "smart DCA");
