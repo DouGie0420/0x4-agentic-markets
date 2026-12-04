@@ -141,6 +141,8 @@ Records on `artemis.0x4agent.eth`:
 
 **In the wallet.** The 0x4 app's send field now accepts an ENS name on any EVM chain. It looks up the chain's own address record first (ENSIP-11/19), then falls back to the ETH address. The resolved address is shown in full and resolved again just before sending, and the send is refused if the address changed in between. This is closed-source glue on the same branch.
 
+**Ethereum mainnet.** The 0x4 wallet uses `420meme.eth` for agent subnames. The verified owner wallet holds the name, and its address records point to the agent's AI Wallet. The [mainnet deployment manifest](packages/ens-agent-id/deployments/subnames-mainnet-420meme.json) lists the ENSv2 registry and resolver.
+
 **Live demo page: https://dougie0420.github.io/0x4-agentic-markets/** (source [`apps/ens-demo`](apps/ens-demo)). Look up any `*.0x4agent.eth`, see its verified accounts and payment preferences, see what the agent's key may change, and resolve a name to pay it.
 
 ```bash
