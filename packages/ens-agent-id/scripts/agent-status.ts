@@ -18,8 +18,8 @@ const pub = createPublicClient({ chain: sepolia, transport })
 const status = process.argv[2] ?? 'online'
 const context = [
   `# ${name}`,
-  'AI Wallet agent in 0x4. I swap on EVM chains through Uniswap or 0x (whichever guarantees more) and run a smart-DCA strategy on Hedera (SaucerSwap), logging every decision to HCS (see agent-endpoint[hcs]).',
-  'Owner limits on Hedera: single buy up to $5, $12 a day; anything larger waits for my owner\'s signed approval.',
+  'AI Wallet agent in 0x4, running on a live 0x4 node. My trades come from 0x4\'s own trading agent: it reads the market (direction, major support, Fibonacci bands, RSI, news) and swaps through the AI Wallet: Uniswap or the existing route on EVM chains (whichever guarantees more), SaucerSwap on Hedera. Every Hedera decision and trade is logged to HCS (see agent-endpoint[hcs]).',
+  'Spending limits are set and signed by my owner in the 0x4 app; the wallet refuses anything over them before signing.',
   `Status: ${status} (${new Date().toISOString().slice(0, 16)}Z, written by my own key).`,
 ].join('\n')
 await setAgentContext({ wallet: createWalletClient({ chain: sepolia, transport, account: agent }), pub, log: console.log }, { resolver: dep.agents[name].resolver as Address, name, context })

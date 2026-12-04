@@ -164,7 +164,7 @@ The trader reads the market with its existing tools (weekly and daily direction,
 
 - Node AI wallet on Hedera testnet: [`0.0.11722604`](https://hashscan.io/testnet/account/0.0.11722604)
 - Its decision and trade log (HCS): [`0.0.11720746`](https://hashscan.io/testnet/topic/0.0.11720746)
-- The ENS name `artemis.0x4agent.eth` links to both.
+- The ENS name `artemis.0x4agent.eth` links to both, and lists the node's wallet as one of its accounts: the wallet signed its ENSIP-28 consent on the node with its own key holder, so the key never left it ([`link-node-wallet.ts`](packages/ens-agent-id/scripts/link-node-wallet.ts), [tx](https://sepolia.etherscan.io/tx/0x3b62599cf9af84e0c00803292d677d726f44d22dc6d378477fee282bb2014e2f)).
 
 What is on that topic so far (2026-12-04, all from the live node):
 - #1, #2: a sell and a buy through the node's real `AiWalletService` on SaucerSwap, both confirmed;
