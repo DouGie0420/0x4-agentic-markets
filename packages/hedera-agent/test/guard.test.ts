@@ -18,6 +18,11 @@ describe('smart DCA', () => {
     expect(x.amountUsd).toBe(5)
     expect(x.reasons.join(' ')).toMatch(/oversold/)
   })
+  it('takes profit when overheated and well above the average', async () => {
+    const x = await d.decide(snap({ rsi14: 80, price: 0.06, ma168: 0.05 }), { baseUsd: 2, spentTodayUsd: 0 })
+    expect(x.action).toBe('sell')
+    expect(x.amountUsd).toBe(4)
+  })
   it('holds when overheated or untrusted', async () => {
     expect((await d.decide(snap({ rsi14: 75 }), { baseUsd: 2, spentTodayUsd: 0 })).action).toBe('hold')
     expect((await d.decide(snap({ trusted: false, untrustedReason: 'x' }), { baseUsd: 2, spentTodayUsd: 0 })).action).toBe('hold')
@@ -33,7 +38,8 @@ describe('LLM decider', () => {
   it('falls back to the rule decision when the model fails or rambles', async () => {
     expect((await new LlmDecider(async () => 'I think you should buy', 'm').decide(snap(), { baseUsd: 2, spentTodayUsd: 0 })).decider).toBe('smart-dca-v1')
     expect((await new LlmDecider(async () => { throw new Error('429') }, 'm').decide(snap(), { baseUsd: 2, spentTodayUsd: 0 })).reasons.join(' ')).toMatch(/model unavailable/)
-    expect(parseDecision('{"action":"sell","amountUsd":1}')).toBeNull()
+    expect(parseDecision('{"action":"short","amountUsd":1}')).toBeNull()
+    expect(parseDecision('{"action":"sell","amountUsd":2,"reasons":["overheated"]}')).toEqual({ action: 'sell', amountUsd: 2, reasons: ['overheated'] })
   })
 })
 
@@ -56,6 +62,10 @@ describe('guard', () => {
     l.record(10)
     const v = check(buy(4), limits, l)
     expect(v.verdict === 'held' && v.pending.why).toMatch(/daily limit/)
+  })
+  it('caps sells like buys', () => {
+    expect(check({ ...buy(6), action: 'sell' }, limits, ledger()).verdict).toBe('held')
+    expect(check({ ...buy(3), action: 'sell' }, limits, ledger()).verdict).toBe('execute')
   })
   it('skips holds and dust', () => {
     expect(check({ ...buy(0), action: 'hold' }, limits, ledger()).verdict).toBe('skip')

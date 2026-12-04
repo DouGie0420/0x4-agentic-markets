@@ -10,7 +10,7 @@
  */
 import { erc20Abi, formatUnits, getAddress, verifyMessage, type Account, type Address, type Chain, type Hex, type PublicClient, type Transport, type WalletClient } from 'viem'
 import { NATIVE_EEEE } from '../../uniswap-route/src/addresses.js'
-import { hashscanTx, SAUCERSWAP_TESTNET, tinybarToHbar } from './chain.js'
+import { hashscanTx, SAUCERSWAP_TESTNET, tinybarToHbar, weibarToTinybarFloor } from './chain.js'
 import type { Decider, Decision } from './decide.js'
 import { check, type Ledger, type Limits, type Pending } from './guard.js'
 import type { AuditLog } from './hcs.js'
@@ -34,7 +34,7 @@ export interface AgentDeps {
 
 const USDC = SAUCERSWAP_TESTNET.tokens.USDC
 
-export interface CycleResult { decision: Decision; outcome: 'bought' | 'held' | 'skipped'; tx?: Hex; pending?: Pending; hcs: { topicId: string; sequence: string }[] }
+export interface CycleResult { decision: Decision; outcome: 'bought' | 'sold' | 'held' | 'skipped'; tx?: Hex; pending?: Pending; hcs: { topicId: string; sequence: string }[] }
 
 export async function runCycle(d: AgentDeps): Promise<CycleResult> {
   const snap = await d.snapshot()
@@ -60,46 +60,56 @@ export async function runCycle(d: AgentDeps): Promise<CycleResult> {
     d.log?.(`held for the owner: approval ${verdict.pending.id} (${verdict.pending.why})`)
     return { decision, outcome: 'held', pending: verdict.pending, hcs }
   }
-  const tx = await buy(d, verdict.amountUsd, decision)
+  const tx = await trade(d, decision.action === 'sell' ? 'sell' : 'buy', verdict.amountUsd, decision)
   hcs.push(tx.hcs)
-  return { decision, outcome: 'bought', tx: tx.hash, hcs }
+  return { decision, outcome: decision.action === 'sell' ? 'sold' : 'bought', tx: tx.hash, hcs }
 }
 
-/** Sells `usd` testnet USDC for HBAR on SaucerSwap, exact approval, verified output, then logs it. */
-export async function buy(d: AgentDeps, usd: number, decision: Decision, approvalId?: string): Promise<{ hash: Hex; hcs: { topicId: string; sequence: string } }> {
+/** HBAR the agent never sells below: it pays every transaction's gas in HBAR. */
+export const HBAR_RESERVE_TINYBAR = 100n * 100_000_000n
+
+/**
+ * Executes a decision on SaucerSwap: buy = `usd` testnet USDC -> HBAR (exact approval);
+ * sell = HBAR worth `usd` at the pool's own price -> USDC (never below the HBAR reserve).
+ * Gas limit = estimate + 30% (Hedera charges at least 80% of the limit). Logs to HCS.
+ */
+export async function trade(d: AgentDeps, side: 'buy' | 'sell', usd: number, decision: Decision, approvalId?: string): Promise<{ hash: Hex; hcs: { topicId: string; sequence: string } }> {
   const me = d.wallet.account.address
-  const sellAmount = BigInt(Math.round(usd * 10 ** USDC.decimals))
   const agg = new SaucerSwapAggregator({ client: d.pub })
-  const q = await agg.quote({ chainId: 296, sellToken: USDC.address, buyToken: NATIVE_EEEE, sellAmount, taker: me, slippageBps: d.slippageBps ?? 100 })
-  const allowance = await d.pub.readContract({ address: USDC.address, abi: erc20Abi, functionName: 'allowance', args: [me, q.allowanceTarget!] })
-  if (allowance < sellAmount) {
-    const h = await d.wallet.writeContract({ address: USDC.address, abi: erc20Abi, functionName: 'approve', args: [q.allowanceTarget!, sellAmount], account: d.wallet.account, chain: d.wallet.chain })
-    const r = await d.pub.waitForTransactionReceipt({ hash: h })
-    if (r.status !== 'success') throw new Error('approve reverted')
-    d.log?.(`approve exactly ${formatUnits(sellAmount, 6)} USDC: ${hashscanTx(h)}`)
+  const slippageBps = d.slippageBps ?? 100
+  let q: Awaited<ReturnType<SaucerSwapAggregator['quote']>>
+  if (side === 'buy') {
+    const sellAmount = BigInt(Math.round(usd * 10 ** USDC.decimals))
+    q = await agg.quote({ chainId: 296, sellToken: USDC.address, buyToken: NATIVE_EEEE, sellAmount, taker: me, slippageBps })
+    const allowance = await d.pub.readContract({ address: USDC.address, abi: erc20Abi, functionName: 'allowance', args: [me, q.allowanceTarget!] })
+    if (allowance < sellAmount) {
+      const h = await d.wallet.writeContract({ address: USDC.address, abi: erc20Abi, functionName: 'approve', args: [q.allowanceTarget!, sellAmount], account: d.wallet.account, chain: d.wallet.chain })
+      const r = await d.pub.waitForTransactionReceipt({ hash: h })
+      if (r.status !== 'success') throw new Error('approve reverted')
+      d.log?.(`approve exactly ${formatUnits(sellAmount, 6)} USDC: ${hashscanTx(h)}`)
+    }
+  } else {
+    // How much HBAR is `usd` here: the pool's own price for 1 HBAR (testnet pools are not market prices).
+    const one = await agg.quote({ chainId: 296, sellToken: NATIVE_EEEE, buyToken: USDC.address, sellAmount: 100_000_000n, taker: me, slippageBps })
+    const tinybar = (BigInt(Math.round(usd * 10 ** USDC.decimals)) * 100_000_000n) / one.buyAmount
+    const balance = weibarToTinybarFloor(await d.pub.getBalance({ address: me }))
+    if (balance - tinybar < HBAR_RESERVE_TINYBAR) throw new Error(`Selling ${tinybarToHbar(tinybar)} HBAR would go under the ${tinybarToHbar(HBAR_RESERVE_TINYBAR)} HBAR gas reserve`)
+    q = await agg.quote({ chainId: 296, sellToken: NATIVE_EEEE, buyToken: USDC.address, sellAmount: tinybar, taker: me, slippageBps })
   }
-  // Hedera charges at least 80% of the gas limit, so the limit is the estimate plus 30%, not a round number.
-  // (A first receipt of a token auto-associates it, which the estimate includes.)
   const gas = ((await d.pub.estimateGas({ account: me, to: q.tx.to, data: q.tx.data, value: q.tx.value })) * 13n) / 10n
   const hash = await d.wallet.sendTransaction({ to: q.tx.to, data: q.tx.data, value: q.tx.value, gas, account: d.wallet.account, chain: d.wallet.chain })
   const r = await d.pub.waitForTransactionReceipt({ hash })
   if (r.status !== 'success') throw new Error(`swap reverted: ${hashscanTx(hash)}`)
   d.ledger.record(usd)
-  d.log?.(`bought: ${formatUnits(sellAmount, 6)} USDC -> >= ${tinybarToHbar(q.minBuyAmount)} HBAR (quoted ${tinybarToHbar(q.buyAmount)}): ${hashscanTx(hash)}`)
-  const hcs = await d.audit.append({
-    v: 1,
-    agent: d.name,
-    kind: 'execution',
-    at: new Date().toISOString(),
-    venue: 'saucerswap-v1',
-    sold: { usdc: formatUnits(sellAmount, 6) },
-    bought: { hbarQuoted: tinybarToHbar(q.buyAmount), hbarMin: tinybarToHbar(q.minBuyAmount) },
-    tx: hash,
-    by: decision.decider,
-    ...(approvalId ? { approvalId } : {}),
-  })
+  const sold = side === 'buy' ? { usdc: formatUnits(q.sellAmount, 6) } : { hbar: tinybarToHbar(q.sellAmount) }
+  const got = side === 'buy' ? { hbarQuoted: tinybarToHbar(q.buyAmount), hbarMin: tinybarToHbar(q.minBuyAmount) } : { usdcQuoted: formatUnits(q.buyAmount, 6), usdcMin: formatUnits(q.minBuyAmount, 6) }
+  d.log?.(`${side === 'buy' ? 'bought' : 'sold'}: ${JSON.stringify(sold)} -> ${JSON.stringify(got)}: ${hashscanTx(hash)}`)
+  const hcs = await d.audit.append({ v: 1, agent: d.name, kind: 'execution', at: new Date().toISOString(), venue: 'saucerswap-v1', side, sold, bought: got, tx: hash, by: decision.decider, ...(approvalId ? { approvalId } : {}) })
   return { hash, hcs }
 }
+
+/** Kept for callers of the first version: a buy. */
+export const buy = (d: AgentDeps, usd: number, decision: Decision, approvalId?: string) => trade(d, 'buy', usd, decision, approvalId)
 
 export const approvalMessage = (id: string) => `0x4 approve ${id}`
 
@@ -111,7 +121,7 @@ export async function approve(d: AgentDeps, id: string, signature: Hex): Promise
   if (!ok) throw new Error('Not signed by the owner')
   d.ledger.setStatus(id, 'approved')
   await d.audit.append({ v: 1, agent: d.name, kind: 'approval', at: new Date().toISOString(), approvalId: id, owner: d.owner, usd: p.amountUsd, signature: `${signature.slice(0, 20)}…` })
-  const r = await buy(d, p.amountUsd, p.decision, id)
+  const r = await trade(d, p.decision.action === 'sell' ? 'sell' : 'buy', p.amountUsd, p.decision, id)
   d.ledger.setStatus(id, 'executed')
   return { hash: r.hash }
 }

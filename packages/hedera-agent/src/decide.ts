@@ -16,8 +16,8 @@
 import type { MarketSnapshot } from './market.js'
 
 export interface Decision {
-  action: 'buy' | 'hold'
-  /** USD of HBAR to buy (0 when holding). */
+  action: 'buy' | 'sell' | 'hold'
+  /** USD worth of HBAR to buy or to sell (0 when holding). */
   amountUsd: number
   reasons: string[]
   decider: string
@@ -41,7 +41,14 @@ export class SmartDcaDecider implements Decider {
   async decide(s: MarketSnapshot, ctx: DecideContext): Promise<Decision> {
     const reasons: string[] = []
     if (!s.trusted) return { action: 'hold', amountUsd: 0, reasons: [`data untrusted: ${s.untrustedReason}`], decider: this.id }
-    if (s.rsi14 >= 70) return { action: 'hold', amountUsd: 0, reasons: [`overheated: RSI(14, 1h) ${s.rsi14} >= 70`], decider: this.id }
+    // Take some profit when the market is clearly overheated and well above its weekly average.
+    const premium = (s.price - s.ma168) / s.ma168
+    if (s.rsi14 >= 75 && premium > 0.05) {
+      const m = 1 + Math.min(1, (premium - 0.05) * 10)
+      const amountUsd = r2(ctx.baseUsd * m * (s.vol24hPct > 8 ? 0.5 : 1))
+      return { action: 'sell', amountUsd, reasons: [`overheated: RSI(14, 1h) ${s.rsi14} >= 75`, `price ${(premium * 100).toFixed(2)}% over its 7-day average: take profit x${m.toFixed(2)}`, ...(s.vol24hPct > 8 ? [`very volatile (${s.vol24hPct}%): halved`] : [])], decider: this.id }
+    }
+    if (s.rsi14 >= 70) return { action: 'hold', amountUsd: 0, reasons: [`overheated: RSI(14, 1h) ${s.rsi14} >= 70, not buying`], decider: this.id }
     let m = 1
     reasons.push(`base buy $${ctx.baseUsd}`)
     const discount = (s.ma168 - s.price) / s.ma168
@@ -83,13 +90,13 @@ export class LlmDecider implements Decider {
   async decide(s: MarketSnapshot, ctx: DecideContext): Promise<Decision> {
     const reference = await this.fallback.decide(s, ctx)
     const prompt = [
-      'You are the DCA agent of a self-custody AI wallet. You buy HBAR with USDC on Hedera, in small amounts, over time.',
-      'Decide for this hour: buy or hold, and how many USD to spend. Typical buy is the base amount; you may go from 0 up to 3x base.',
-      'Prefer buying dips, avoid chasing pumps, be smaller when volatility is extreme, hold when the data looks wrong.',
+      'You are the trading agent of a self-custody AI wallet. You accumulate HBAR with USDC on Hedera in small amounts over time (smart DCA), and take some profit back into USDC when the market is clearly overheated.',
+      'Decide for this hour: buy, sell or hold, and how many USD. Typical size is the base amount; you may go from 0 up to 3x base.',
+      'Prefer buying dips, never chase pumps, sell only into clear strength (high RSI and well above the 7-day average), be smaller when volatility is extreme, hold when the data looks wrong.',
       `Base amount: $${ctx.baseUsd}. Already spent today: $${ctx.spentTodayUsd}.`,
       `Market snapshot (JSON): ${JSON.stringify(s)}`,
       `A rule-based reference decision (you may disagree): ${JSON.stringify({ action: reference.action, amountUsd: reference.amountUsd, reasons: reference.reasons })}`,
-      'Answer with JSON only, no prose: {"action":"buy"|"hold","amountUsd":number,"reasons":["short reason", ...]} (at most 4 reasons, each under 120 characters).',
+      'Answer with JSON only, no prose: {"action":"buy"|"sell"|"hold","amountUsd":number,"reasons":["short reason", ...]} (at most 4 reasons, each under 120 characters).',
     ].join('\n')
     let text: string
     try {
@@ -115,7 +122,7 @@ export function parseDecision(text: string): Omit<Decision, 'decider'> | null {
     return null
   }
   const o = v as { action?: unknown; amountUsd?: unknown; reasons?: unknown }
-  if (o.action !== 'buy' && o.action !== 'hold') return null
+  if (o.action !== 'buy' && o.action !== 'sell' && o.action !== 'hold') return null
   const amount = Number(o.amountUsd)
   if (!Number.isFinite(amount) || amount < 0) return null
   const reasons = Array.isArray(o.reasons) ? o.reasons.filter((x): x is string => typeof x === 'string').map((x) => x.slice(0, 160)).slice(0, 4) : []

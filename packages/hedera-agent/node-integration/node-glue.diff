@@ -1,0 +1,227 @@
+diff --git a/server/src/payments/aiWallet.ts b/server/src/payments/aiWallet.ts
+index 2281a3c0..163f6418 100644
+--- a/server/src/payments/aiWallet.ts
++++ b/server/src/payments/aiWallet.ts
+@@ -30,7 +30,10 @@ import { createHash, randomBytes } from 'node:crypto'
+ import { base58 } from '@scure/base'
+ import { getAddress, isAddress, keccak256, parseAbi, type Address, type Hex, type PublicClient } from 'viem'
+ import { AmountError, formatAmount, parseAmount } from './amount.js'
+-import { BNB_CHAIN_ID, SOLANA_CHAIN_ID, TRON_CHAIN_ID, NATIVE_SOL, NATIVE_TRX, getChainConfig, getEvmClient, getSolanaRpcUrl, type MultiChainConfig } from './chains.js'
++import { BNB_CHAIN_ID, SOLANA_CHAIN_ID, TRON_CHAIN_ID, NATIVE_SOL, NATIVE_TRX, getChainConfig, getEvmClient, getSolanaRpcUrl, isHederaChain, type MultiChainConfig } from './chains.js'
++import { SaucerSwapError, saucerQuote } from './swap/saucerswap.js'
++import { hbarUsd } from './swap/hederaPrice.js'
++import type { HederaAuditSink } from './hederaAudit.js'
+ import { NATIVE } from './contracts.js'
+ import { CounterpartyBook, transferCounterpartyKey, x402CounterpartyKey, type CounterpartyKind, type TaintedStanding } from './counterparties.js'
+ import { ERC20_FULL_ABI, approveData, transferData } from './evmWallet.js'
+@@ -265,6 +268,8 @@ export interface AiWalletDeps {
+    * route. Without it Solana swaps go through LI.FI as before.
+    */
+   jupiter?: JupiterClient
++  /** Hedera swaps' audit trail on HCS (hederaAudit.ts); absent unless the node configured it. */
++  hederaAudit?: HederaAuditSink
+   /**
+    * The owner's own addresses (OWNER_ADDRESS; the Solana one the owner signed for in 取回 / 解除冻结): the only places
+    * payOwner (资产划转 after a spot buy) can send to. Never an address a model wrote.
+@@ -379,7 +384,7 @@ interface RouteResult {
+   checked: CheckedQuote
+   /** Our platform fee. */
+   feeBps: number
+-  via: 'lifi' | 'jupiter'
++  via: 'lifi' | 'jupiter' | 'saucerswap'
+   /** What the user pays in total (ours, plus LI.FI's own on a LI.FI route). */
+   totalFeeBps: number
+ }
+@@ -509,7 +514,12 @@ export class AiWalletService {
+     let decimals = listed?.decimals
+     let priceUsd: number | undefined = stable ? 1 : undefined
+     let symbol = listed?.symbol ?? (chain.family === 'solana' ? xstockSymbol(address) ?? '' : '')
+-    if (!stable) {
++    // HBAR: LI.FI does not list Hedera; the price comes from the public market (hederaPrice.ts), never from a pool.
++    if (!stable && native && isHederaChain(chain.chainId)) priceUsd = await hbarUsd().catch((err: unknown) => {
++      this.log(`HBAR price: ${err instanceof Error ? err.message : String(err)}`)
++      return undefined
++    })
++    if (!stable && !(native && isHederaChain(chain.chainId))) {
+       try {
+         const t = await this.deps.lifi.token(chain.chainId, native && chain.family === 'evm' ? NATIVE : address)
+         decimals ??= t.decimals
+@@ -1012,6 +1022,11 @@ export class AiWalletService {
+       if (viaJupiter) return viaJupiter
+     }
+ 
++    // Hedera same-chain (2026-12-04): SaucerSwap V1 (swap/saucerswap.ts). LI.FI does not serve Hedera; no platform fee here.
++    if (isHederaChain(fromChain.chainId) && toChain.chainId === fromChain.chainId && !input.payTo) {
++      return this.saucerRoute({ from, to, fromAmount, slippageBps, wallet: fromAddress as Address })
++    }
++
+     // Destination gas: asked for, or none there yet on a bridge that does not deliver the native coin.
+     // 付到存款地址的那一段不顺带换燃料费（钱不回 AI 钱包）。
+     let forGas: bigint | undefined
+@@ -1066,6 +1081,42 @@ export class AiWalletService {
+     return { from, to, fromAmount, slippageBps, ...(forGas ? { forGas } : {}), step, checked, feeBps, via: 'lifi', totalFeeBps: feeBps + lifiFeeBps(this.deps.lifi.settings) }
+   }
+ 
++  /** A Hedera same-chain route through SaucerSwap V1: the router's own quote, a transaction we build, back into the AI wallet. */
++  private async saucerRoute(a: { from: TokenInfo; to: TokenInfo; fromAmount: bigint; slippageBps: number; wallet: Address }): Promise<RouteResult> {
++    let q
++    try {
++      q = await saucerQuote(this.evm(a.from.chainId), {
++        chainId: a.from.chainId,
++        from: a.from.address as Address,
++        to: a.to.address as Address,
++        fromNative: a.from.native,
++        toNative: a.to.native,
++        fromAmount: a.fromAmount,
++        slippageBps: a.slippageBps,
++        recipient: a.wallet,
++        deadlineSec: Math.floor(Date.now() / 1000) + 300,
++      })
++    } catch (err) {
++      if (err instanceof SaucerSwapError) throw new WalletError('route_unavailable', err.message)
++      throw err
++    }
++    const usd = (t: TokenInfo, units: bigint) => (t.priceUsd !== undefined ? (Number(units) / 10 ** t.decimals) * t.priceUsd : 0)
++    const fromUsd = usd(a.from, q.fromAmount)
++    const toUsd = usd(a.to, q.toAmount)
++    const checked: CheckedQuote = {
++      tool: 'saucerswap-v1',
++      crossChain: false,
++      toAmount: q.toAmount,
++      toAmountMin: q.toAmountMin,
++      fromUsd,
++      toUsd,
++      // Against the pool's own rate (testnet pools are not market prices; on mainnet the two agree).
++      priceImpactBps: q.impactBps,
++      evm: { to: q.tx.to, data: q.tx.data, value: q.tx.value, ...(q.tx.spender ? { spender: q.tx.spender } : {}) },
++    }
++    return { from: a.from, to: a.to, fromAmount: q.fromAmount, slippageBps: a.slippageBps, checked, feeBps: 0, via: 'saucerswap', totalFeeBps: 0 }
++  }
++
+   /**
+    * A Solana same-chain route through Jupiter (jupiter.ts), checked like a LI.FI one: the quote is for exactly what was
+    * asked (checkJupiterQuote), its value in and out from the route service's own prices (what is lost beyond our fee is
+@@ -1158,7 +1209,7 @@ export class AiWalletService {
+       toUsd: q.toUsd.toFixed(2),
+       priceImpactBps: q.priceImpactBps,
+       // Solana through Jupiter: only our fee, and none when it does not apply to the pair.
+-      ...(r.via === 'jupiter' ? { platformFeeBps: r.feeBps, totalFeeBps: r.totalFeeBps } : feeBreakdown(this.deps.lifi.settings, r.from.chainId)),
++      ...(r.via === 'jupiter' || r.via === 'saucerswap' ? { platformFeeBps: r.feeBps, totalFeeBps: r.totalFeeBps } : feeBreakdown(this.deps.lifi.settings, r.from.chainId)),
+       route: q.tool,
+       crossChain: q.crossChain,
+       ...(q.durationSec !== undefined ? { seconds: q.durationSec } : {}),
+@@ -1282,8 +1333,25 @@ export class AiWalletService {
+     return { status: 'quote', summary: this.summary(await this.route(input)) }
+   }
+ 
+-  /** wallet_swap: a same-chain swap or a bridge, always back into the AI wallet. */
++  /** wallet_swap: a same-chain swap or a bridge, always back into the AI wallet. On Hedera every request is also put on HCS. */
+   async swap(input: SwapInput, ctx: WalletCallContext, opts: { maxLossBps?: number } = {}): Promise<WalletResult> {
++    const audit = this.deps.hederaAudit
++    const onHedera = audit !== undefined && isHederaChain(Number(input.fromChain))
++    if (!onHedera) return this.swapInner(input, ctx, opts)
++    const asked = { from: String(input.fromToken), to: String(input.toToken), amount: String(input.amount), reason: clean(input.reason, 400) ?? '' }
++    try {
++      const res = await this.swapInner(input, ctx, opts)
++      const v = res as unknown as Record<string, unknown>
++      audit.append({ kind: 'trade', ...asked, state: String(v.state ?? v.status ?? ''), ...(typeof v.txHash === 'string' ? { tx: v.txHash } : {}), ...(typeof v.summary === 'object' && v.summary ? { quote: v.summary } : {}) })
++      return res
++    } catch (err) {
++      const code = err instanceof WalletError ? err.code : 'error'
++      audit.append({ kind: code === 'error' ? 'failed' : 'refused', ...asked, code, why: (err instanceof Error ? err.message : String(err)).slice(0, 200) })
++      throw err
++    }
++  }
++
++  private async swapInner(input: SwapInput, ctx: WalletCallContext, opts: { maxLossBps?: number } = {}): Promise<WalletResult> {
+     await this.gate(ctx)
+     const key = clean(input.idempotencyKey, 100)
+     if (!key) throw new WalletError('invalid_request', '"idempotencyKey" is required')
+diff --git a/server/src/payments/chains.ts b/server/src/payments/chains.ts
+index 3ac9f498..76ca3463 100644
+--- a/server/src/payments/chains.ts
++++ b/server/src/payments/chains.ts
+@@ -41,6 +41,11 @@ export const MONAD_CHAIN_ID = 143
+ export const SOLANA_CHAIN_ID = 1151111081099710
+ export const TRON_CHAIN_ID = 728126428
+ 
++/** Hedera (2026-12-04, ETHGlobal Agentic Markets): only on a node whose env sets AI_WALLET_HEDERA (testnet | mainnet). */
++export const HEDERA_TESTNET_CHAIN_ID = 296
++export const HEDERA_MAINNET_CHAIN_ID = 295
++export const isHederaChain = (chainId: number) => chainId === HEDERA_TESTNET_CHAIN_ID || chainId === HEDERA_MAINNET_CHAIN_ID
++
+ export const NATIVE_SOL = '11111111111111111111111111111111'
+ export const NATIVE_TRX = 'trx'
+ 
+@@ -137,7 +142,9 @@ export function buildChainConfigs(): MultiChainConfig[] {
+   const monadRpcs = resolveRpcUrl(MONAD_CHAIN_ID, ['WALLET_RPC_MONAD'])
+   const solRpcs = resolveRpcUrl(SOLANA_CHAIN_ID, ['WALLET_RPC_SOLANA'])
+ 
++  const hedera = hederaConfig()
+   return [
++    ...(hedera ? [hedera] : []),
+     {
+       id: 'bsc',
+       name: 'BNB Chain',
+@@ -287,6 +294,35 @@ export function buildChainConfigs(): MultiChainConfig[] {
+   ]
+ }
+ 
++/**
++ * Hedera through its JSON-RPC relay (Hashio). HBAR is 18 decimals at the relay (weibar: balances, `value`), which is
++ * how the wallet counts it; SaucerSwap's own amounts are 8 decimals (tinybar) and are converted there (swap/saucerswap.ts).
++ * Off unless the node's env opts in, so no other node shows or touches it.
++ */
++function hederaConfig(): MultiChainConfig | undefined {
++  const which = (process.env.AI_WALLET_HEDERA ?? '').trim().toLowerCase()
++  if (which !== 'testnet' && which !== 'mainnet') return undefined
++  const testnet = which === 'testnet'
++  const rpc = process.env.WALLET_RPC_HEDERA?.trim() || (testnet ? 'https://testnet.hashio.io/api' : 'https://mainnet.hashio.io/api')
++  const id = (n: number) => `0x${n.toString(16).padStart(40, '0')}`
++  return {
++    id: testnet ? 'hedera-testnet' : 'hedera',
++    name: testnet ? 'Hedera Testnet' : 'Hedera',
++    chainId: testnet ? HEDERA_TESTNET_CHAIN_ID : HEDERA_MAINNET_CHAIN_ID,
++    family: 'evm',
++    nativeCurrency: { name: 'HBAR', symbol: 'HBAR', decimals: 18 },
++    rpcUrl: rpc,
++    fallbackRpcUrls: [],
++    explorerUrl: testnet ? 'https://hashscan.io/testnet' : 'https://hashscan.io/mainnet',
++    tokens: [
++      { symbol: 'HBAR', name: 'HBAR', address: NATIVE, decimals: 18, role: 'native' },
++      // SaucerSwap's testnet USDC (0.0.5449); mainnet USDC is 0.0.456858.
++      { symbol: 'USDC', name: 'USD Coin', address: testnet ? id(5449) : id(456858), decimals: 6, role: 'usdc' },
++      ...(testnet ? [{ symbol: 'SAUCE', name: 'SaucerSwap', address: id(1183558), decimals: 6 }] : []),
++    ],
++  }
++}
++
+ export function getAllChains(): MultiChainConfig[] {
+   return buildChainConfigs()
+ }
+diff --git a/server/src/payments/wiring.ts b/server/src/payments/wiring.ts
+index 8bf9c4ac..b542725c 100644
+--- a/server/src/payments/wiring.ts
++++ b/server/src/payments/wiring.ts
+@@ -52,6 +52,7 @@ import { AiSwapService, crossRouteBase, httpCrossRoute } from './aiSwap.js'
+ import { defaultNativeKeep, SpotOrderService } from './spotOrders.js'
+ import { WalletRail } from './walletRail.js'
+ import { SpendingWalletSecrets } from './walletSecrets.js'
++import { HederaAudit } from './hederaAudit.js'
+ 
+ /** The node the BNB Chain wallet searches logs on: WALLET_LOGS_RPC_BSC, 48 Club by default, none when "off".
+  *  Not publicnode: it answers 403 at times, and "no logs" for blocks older than its last ~10 000. */
+@@ -288,10 +289,13 @@ export async function createAiWallet(deps: {
+   const ipWhitelist = createWithdrawIpResolver({ transport, envValue: process.env.ASTER_IP_WHITELIST || process.env.SERVER_IP || '', log })
+   const client = new AsterAccountClient({ transport, keys: guarded, main: set.evm, agent: set.asterAgent, ipWhitelist })
+   let runtime: AiWalletRuntime | undefined
++  // Hedera swaps on HCS (hederaAudit.ts): only when the node configured the audit account.
++  const hederaAudit = HederaAudit.fromEnv(process.env, config.dataDir, log)
+   const wallet: AiWalletService = new AiWalletService({
+     journal,
+     book,
+     keys: guarded,
++    ...(hederaAudit ? { hederaAudit } : {}),
+     addresses: { evm: set.evm, ...(set.solana ? { solana: set.solana } : {}), ...(set.tron ? { tron: set.tron } : {}) },
+     lifi,
+     ...(jupiter ? { jupiter } : {}),

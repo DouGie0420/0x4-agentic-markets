@@ -63,10 +63,10 @@ export class Ledger {
 }
 
 export function check(decision: Decision, limits: Limits, ledger: Ledger): Verdict {
-  if (decision.action !== 'buy' || decision.amountUsd <= 0) return { verdict: 'skip', why: 'decision is hold' }
+  if (decision.action === 'hold' || decision.amountUsd <= 0) return { verdict: 'skip', why: 'decision is hold' }
   if (decision.amountUsd < limits.minUsd) return { verdict: 'skip', why: `$${decision.amountUsd} is under the $${limits.minUsd} minimum` }
   const spent = ledger.spentToday()
-  if (decision.amountUsd > limits.maxSingleUsd) return { verdict: 'held', pending: ledger.hold(decision, `$${decision.amountUsd} is over the $${limits.maxSingleUsd} single-buy limit`) }
+  if (decision.amountUsd > limits.maxSingleUsd) return { verdict: 'held', pending: ledger.hold(decision, `$${decision.amountUsd} is over the $${limits.maxSingleUsd} single-trade limit`) }
   if (spent + decision.amountUsd > limits.dailyMaxUsd) return { verdict: 'held', pending: ledger.hold(decision, `$${spent} already spent today; $${decision.amountUsd} more is over the $${limits.dailyMaxUsd} daily limit`) }
   return { verdict: 'execute', amountUsd: decision.amountUsd }
 }
