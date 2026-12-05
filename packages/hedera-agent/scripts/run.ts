@@ -43,7 +43,7 @@ const signal = process.env.SIGNAL_URL
   : undefined
 const audit = new AuditLog({ operatorId: s.accountId, operatorKeyHex: AGENT_KEY(), topicId: s.topicId })
 const r = await runCycle({
-  name: s.name ?? 'artemis.0x4agent.eth',
+  name: s.name ?? 'artemis.420meme.eth',
   pub,
   wallet,
   decider,

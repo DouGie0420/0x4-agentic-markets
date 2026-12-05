@@ -27,7 +27,7 @@ if ((await usdc()) === 0n) {
 
 const mirror = await (await fetch(`https://testnet.mirrornode.hedera.com/api/v1/accounts/${account.address}`)).json() as { account: string; key: unknown }
 console.log(`account ${mirror.account}, key ${mirror.key ? 'set (account complete)' : 'not yet set'}`)
-saveState({ accountId: mirror.account, owner: process.env.OWNER_ADDRESS, name: process.env.AGENT_NAME ?? 'artemis.0x4agent.eth' })
+saveState({ accountId: mirror.account, owner: process.env.OWNER_ADDRESS, name: process.env.AGENT_NAME ?? 'artemis.420meme.eth' })
 
 if (!state().topicId) {
   const audit = new AuditLog({ operatorId: mirror.account, operatorKeyHex: AGENT_KEY() })
