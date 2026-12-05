@@ -2,7 +2,7 @@
 
 **Project name:** 0x4 AI Wallet × Agentic Markets
 
-**Short description (≤100 chars):** A live wallet's AI agents get a Uniswap route, ENS identities and a self-deciding Hedera DCA agent
+**Short description (≤100 chars):** A live wallet's AI agents: Uniswap route, ENS names, a Hedera agent that pays for its own data
 
 **Track:** Continuity — Ship a Feature
 
@@ -21,7 +21,9 @@
   - checks the owner's single and daily limits, then buys on SaucerSwap. A buy over a limit is held until the owner signs an approval;
   - logs every decision, approval and trade to its HCS topic.
 
-  The agent's ENS name links to that topic.
+  It doesn't decide alone. A second agent, the analyst, has its own Hedera account and sells an HBAR signal behind **x402**. Before each decision the trader pays for it with its own HBAR (0.1 HBAR, under a price cap and a daily data budget) and treats it as advice, not orders. The purchase and the settlement transaction go into the HCS record.
+
+  The agent has an **ERC-8004** identity: agent #335 in the official IdentityRegistry on Hedera testnet, with its agentWallet set to the node's AI Wallet, which signed its own consent. The registration file lists the ENS name, and the ENS name points back with the ENSIP-25 `agent-registration` record. The agent's ENS name also links to its HCS topic.
 
 **How it's made:**
 - TypeScript and viem, in three open packages that plug into the closed-source wallet through its existing `SwapAggregator` interface and spending limits.
@@ -35,13 +37,17 @@
   - SaucerSwap V1 router;
   - gas limit from the estimate plus 30%, since Hedera charges at least 80% of the limit and a token's first receipt auto-associates it;
   - Hiero SDK for the HCS topic (submit key = agent key);
-  - owner approvals are EIP-191 signatures checked against the owner's address.
+  - owner approvals are EIP-191 signatures checked against the owner's address;
+  - x402 with the official `@x402/*` packages: exact scheme, HBAR, the Blocky402 facilitator paying the network fee; the buyer's spend controls and a policy enforce the price cap and the daily budget;
+  - ERC-8004 `register` and `setAgentWallet` (EIP-712 `AgentWalletSet`, signed on the node by the AI Wallet's key holder).
 - Built with Claude Code. The spec and the AI-usage notes are in the repo.
 
 **Links:**
 - Repo: https://github.com/DouGie0420/0x4-agentic-markets
 - Live demo: https://dougie0420.github.io/0x4-agentic-markets/
 - HCS log: https://hashscan.io/testnet/topic/0.0.11720151
+- x402 settlement: https://hashscan.io/testnet/transaction/0.0.7162784@1796469400.115773318
+- ERC-8004 agent #335: https://hashscan.io/testnet/transaction/0xc6e7be436ebc2cdfa8b9ea6ae1b121abc0b91ac055c5d228a036004e1c5091a7
 
 **Partner prizes (3):**
 - Uniswap Foundation
