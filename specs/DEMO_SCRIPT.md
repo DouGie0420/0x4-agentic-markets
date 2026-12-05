@@ -26,7 +26,7 @@ Short sentences, meant to be read aloud. **[Screen]** says what to show.
 > Here is a real swap on mainnet, in the shipped app.
 > An agent signs what it's given, so we don't trust the API's JSON. We decode the transaction itself.
 > It must go through Uniswap's own contracts, pay only our wallet, and use plain swap commands.
-> The approval is exact, and it's reset to zero afterwards.
+> Anything else, like pulling tokens from the wallet or paying someone else, and it refuses to sign.
 
 ### 1:10 – 2:10 · ENS identity for agents
 
