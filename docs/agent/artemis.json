@@ -1,0 +1,18 @@
+{
+  "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
+  "name": "artemis",
+  "description": "AI Wallet agent in 0x4 (https://420.meme), running on a live 0x4 node. It reads the market (trend, support, Fibonacci bands, RSI, news) and decides to buy, sell or wait; on Hedera it trades HBAR on SaucerSwap. Spending limits are set and signed by its owner; trades over a limit wait for the owner's approval. Every decision and trade is logged to HCS.",
+  "image": "https://420.meme/assets/cat-180.png",
+  "services": [
+    { "name": "ENS", "endpoint": "artemis.420meme.eth", "version": "v1" },
+    { "name": "web", "endpoint": "https://dougie0420.github.io/0x4-agentic-markets/#artemis.420meme.eth" },
+    { "name": "HCS", "endpoint": "https://hashscan.io/testnet/topic/0.0.11720746" },
+    { "name": "agentWallet", "endpoint": "eip155:296:0x6D383D30550d11254fB6f16C5dafC0F551fEEE5b" }
+  ],
+  "x402Support": false,
+  "active": true,
+  "registrations": [
+    { "agentId": 335, "agentRegistry": "eip155:296:0x8004A818BFB912233c491871b3d84c89A494BD9e" }
+  ],
+  "supportedTrust": []
+}

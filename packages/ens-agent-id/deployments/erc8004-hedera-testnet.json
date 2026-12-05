@@ -1,0 +1,11 @@
+{
+  "registry": "0x8004A818BFB912233c491871b3d84c89A494BD9e",
+  "chainId": 296,
+  "agentId": "335",
+  "owner": "0x69412fbFd1e0d0ea79c6DBfB4e9DB292638617E1",
+  "agentURI": "https://dougie0420.github.io/0x4-agentic-markets/agent/artemis.json",
+  "registerTx": "0xc6e7be436ebc2cdfa8b9ea6ae1b121abc0b91ac055c5d228a036004e1c5091a7",
+  "ensip25Key": "agent-registration[0x00010000020128148004a818bfb912233c491871b3d84c89a494bd9e][335]",
+  "agentWallet": "0x6D383D30550d11254fB6f16C5dafC0F551fEEE5b",
+  "setWalletTx": "0x7c0e49397dee64d61e702726dd83de67fc89528ec61693dc4a59c775f4ebd0fc"
+}
