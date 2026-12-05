@@ -12,9 +12,11 @@
  *   npx tsx scripts/erc8004-register.ts show <agentId>             → reads it back from chain
  */
 import { readFileSync, writeFileSync } from 'node:fs'
-import { createPublicClient, createWalletClient, decodeEventLog, defineChain, getAddress, http, parseAbi, recoverTypedDataAddress, type Address, type Hex } from 'viem'
+import { createPublicClient, createWalletClient, decodeEventLog, defineChain, encodeFunctionData, getAddress, http, namehash, parseAbi, recoverTypedDataAddress, type Address, type Hex } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { agentRegistrationKey } from '../src/ensip.js'
+import { RESOLVER_ABI } from '../src/contracts.js'
+import { dnsEncode } from '../src/records.js'
 
 /** ERC-8004 IdentityRegistry on Hedera testnet (github.com/erc-8004/erc-8004-contracts README, "Hedera Testnet"). */
 export const IDENTITY_REGISTRY = getAddress('0x8004A818BFB912233c491871b3d84c89A494BD9e')
@@ -85,4 +87,20 @@ if (cmd === 'register') {
     pub.readContract({ address: IDENTITY_REGISTRY, abi: ABI, functionName: 'getAgentWallet', args: [agentId] }),
   ])
   console.log(json({ agentId, owner, uri, agentWallet, ensip25Key: agentRegistrationKey({ chainId: 296, address: IDENTITY_REGISTRY }, agentId) }))
-} else throw new Error('usage: register | typed <agentId> | wallet <agentId> <deadline> <sig> | show <agentId>')
+} else if (cmd === 'ens') {
+  // The other direction, ENS → ERC-8004 (ENSIP-25): the owner writes the text record on mainnet from docs/owner/erc8004.html.
+  // Writes the call data the page sends, after simulating it from the owner against mainnet.
+  const agentId = BigInt(args[0]!)
+  const key = agentRegistrationKey({ chainId: 296, address: IDENTITY_REGISTRY }, agentId)
+  const T = JSON.parse(readFileSync(new URL('../../../docs/owner/agent.json', import.meta.url), 'utf8')) as { owner: Address; resolver: Address; rpc: string; name: string }
+  const main = createPublicClient({ transport: http(T.rpc) })
+  const setTextData = encodeFunctionData({ abi: RESOLVER_ABI, functionName: 'setText', args: [dnsEncode(T.name), key, '1'] })
+  const readTextData = encodeFunctionData({ abi: parseAbi(['function resolve(bytes name, bytes data) view returns (bytes)']), functionName: 'resolve', args: [dnsEncode(T.name), encodeFunctionData({ abi: RESOLVER_ABI, functionName: 'text', args: [namehash(T.name), key] })] })
+  await main.call({ account: T.owner, to: T.resolver, data: setTextData }) // throws if the owner could not write it
+  let agentBlocked = false
+  try { await main.call({ account: getAddress('0xCf30213129f8b59FF6fDB812AeA60D731b55F2eF'), to: T.resolver, data: setTextData }) } catch { agentBlocked = true }
+  if (!agentBlocked) throw new Error('the agent key could write this record: stop')
+  const out = { name: T.name, owner: T.owner, resolver: T.resolver, rpc: T.rpc, chainIdHex: '0x1', explorer: 'https://etherscan.io', agentId: agentId.toString(), registry: `eip155:296:${IDENTITY_REGISTRY}`, key, value: '1', setTextData, readTextData }
+  writeFileSync(new URL('../../../docs/owner/erc8004.json', import.meta.url), json(out) + '\n')
+  console.log(json({ ...out, simulatedFromOwner: 'ok', agentKeyBlocked: agentBlocked }))
+} else throw new Error('usage: register | typed <agentId> | wallet <agentId> <deadline> <sig> | show <agentId> | ens <agentId>')

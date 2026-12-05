@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>artemis.420meme.eth · 连上 ERC-8004 身份</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0b0d10; color: #e8eaed; }
+  main { max-width: 640px; margin: 40px auto; padding: 0 20px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  p.sub { color: #9aa0a6; margin: 0 0 20px; }
+  .card { background: #15181d; border: 1px solid #262a31; border-radius: 14px; padding: 16px 18px; margin: 14px 0; }
+  .row { display: flex; gap: 10px; padding: 6px 0; border-top: 1px solid #22262c; font-size: 14px; }
+  .row:first-of-type { border-top: 0; }
+  .k { color: #9aa0a6; min-width: 120px; }
+  .v { word-break: break-all; font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+  .ok { color: #3ddc84; } .bad { color: #ff6b6b; } .wait { color: #9aa0a6; }
+  button { width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: #e8eaed; color: #0b0d10; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 10px; }
+  button:disabled { opacity: .4; cursor: default; }
+  #log { white-space: pre-wrap; font-size: 13px; color: #9aa0a6; margin-top: 12px; word-break: break-all; }
+</style>
+</head>
+<body>
+<main>
+  <h1>artemis.420meme.eth：连上链上身份 #335</h1>
+  <p class="sub">只签一笔：在名字下面加一条记录，证明 Hedera 上 ERC-8004 第 335 号智能体就是 artemis。<br>不转钱，只付以太坊网络费。</p>
+  <div class="card" id="tx"></div>
+  <div class="card"><b>签名前自动核对（直接读链上）</b><div id="checks"></div></div>
+  <button id="go" disabled>核对中…</button>
+  <div id="log"></div>
+</main>
+<script>
+(() => {
+const $ = (id) => document.getElementById(id)
+const log = (s) => { $('log').textContent += s + '\n' }
+let T
+async function rpc(method, params) {
+  const r = await fetch(T.rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })
+  const j = await r.json(); if (j.error) throw new Error(j.error.message); return j.result
+}
+// resolve() 返回 bytes，里面再包一层 string：取最里面的字符串
+function innerString(hex) {
+  const b = hex.slice(2), word = (i) => parseInt(b.slice(i * 64, i * 64 + 64), 16)
+  const off = word(0) / 32, len = word(off), inner = b.slice((off + 1) * 64, (off + 1) * 64 + len * 2)
+  if (!inner.length) return ''
+  const o2 = parseInt(inner.slice(0, 64), 16) * 2, l2 = parseInt(inner.slice(o2, o2 + 64), 16)
+  const s = inner.slice(o2 + 64, o2 + 64 + l2 * 2)
+  return decodeURIComponent(s.replace(/../g, '%$&'))
+}
+async function main() {
+  T = await (await fetch('./erc8004.json', { cache: 'no-store' })).json()
+  $('tx').innerHTML = [['名字', T.name], ['你的地址（必须用它签）', T.owner], ['加的记录', T.key + ' = ' + T.value], ['指向', 'ERC-8004 #' + T.agentId + '（' + T.registry + '）']]
+    .map(([k, v]) => `<div class="row"><span class="k">${k}</span><span class="v">${v}</span></div>`).join('')
+  let simOk = false
+  try { await rpc('eth_call', [{ from: T.owner, to: T.resolver, data: T.setTextData }, 'latest']); simOk = true } catch (e) {}
+  let current = ''
+  try { current = innerString(await rpc('eth_call', [{ to: T.resolver, data: T.readTextData }, 'latest'])) } catch (e) {}
+  const done = current === T.value
+  $('checks').innerHTML = `<div class="row"><span class="${simOk ? 'ok' : 'bad'}">${simOk ? '✓' : '✗'}</span><span>用你的地址模拟这笔交易：${simOk ? '能成功' : '会失败'}</span></div>`
+    + `<div class="row"><span class="${done ? 'ok' : 'wait'}">${done ? '✓' : '·'}</span><span>${done ? '记录已经写好了' : '记录还没写'}</span></div>`
+  $('go').textContent = done ? '已完成' : simOk ? '签名：加上这条记录' : '核对没通过，先别签'
+  $('go').disabled = done || !simOk
+}
+async function send() {
+  const eth = window.ethereum
+  if (!eth) { log('没有检测到钱包。请在 MetaMask 或 0x4 App 的内置浏览器里打开这个页面。'); return }
+  try {
+    const [from] = await eth.request({ method: 'eth_requestAccounts' })
+    if (from.toLowerCase() !== T.owner.toLowerCase()) { log('当前钱包是 ' + from + '，请换成 ' + T.owner + ' 再试。'); return }
+    await eth.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: T.chainIdHex }] })
+    log('请在钱包里核对并确认…')
+    const hash = await eth.request({ method: 'eth_sendTransaction', params: [{ from, to: T.resolver, data: T.setTextData }] })
+    log('已发出：' + T.explorer + '/tx/' + hash + '\n等待上链…')
+    for (let i = 0; i < 120; i++) {
+      const r = await rpc('eth_getTransactionReceipt', [hash])
+      if (r) { log(r.status === '0x1' ? '成功。' : '交易失败了。'); break }
+      await new Promise((res) => setTimeout(res, 3000))
+    }
+  } catch (e) { log('没有完成：' + (e && e.message || e)) }
+  await main()
+}
+$('go').onclick = send
+main().catch((e) => log('读取失败：' + e.message))
+})()
+</script>
+</body>
+</html>
