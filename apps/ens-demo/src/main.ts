@@ -1,25 +1,30 @@
 /**
  * Live ENS agent lookup (the ENS prize's required live demo).
- * Everything is read from Sepolia ENSv2 at load time through the Universal
+ * Everything is read from ENSv2 on Ethereum mainnet at load time through the Universal
  * Resolver; the only constants are the Universal Resolver and a public RPC.
  * The "who can edit" panel asks the agent's own resolver, by simulating each
  * setter from the agent's address: the chain answers, not this page.
  */
 import { createPublicClient, encodeFunctionData, formatUnits, http, type Address } from 'viem'
-import { sepolia } from 'viem/chains'
+import { mainnet } from 'viem/chains'
 import { RESOLVER_ABI } from '../../../packages/ens-agent-id/src/contracts.js'
 import { readAgent, resolveAddress, type AgentIdentity } from '../../../packages/ens-agent-id/src/read.js'
 import { dnsEncode } from '../../../packages/ens-agent-id/src/records.js'
 
-const pub = createPublicClient({ chain: sepolia, transport: http('https://ethereum-sepolia-rpc.publicnode.com', { batch: true }) })
+const pub = createPublicClient({ chain: mainnet, transport: http('https://ethereum-rpc.publicnode.com', { batch: true }) })
+// ENSv2 on Ethereum mainnet (2026-12-05: the agents' names moved from Sepolia to 420meme.eth on mainnet).
+const UR = '0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe' as Address
+const READ = { universalResolver: UR, recordsChainId: 1 }
+/** The agent's own key (only its status line is writable with it); the name's address record is its AI wallet. */
+const AGENT_KEYS: Record<string, Address> = { 'artemis.420meme.eth': '0xCf30213129f8b59FF6fDB812AeA60D731b55F2eF' }
 const CHAINS: Record<string, string> = { '1': 'Ethereum', '11155111': 'Sepolia', '296': 'Hedera testnet', '295': 'Hedera', '8453': 'Base', '143': 'Monad', '56': 'BNB Chain' }
-const TOKENS: Record<string, string> = { '0x1c7d4b196cb0c7b01d743fbc6116a902379c7238': 'USDC' }
+const TOKENS: Record<string, string> = { '0x1c7d4b196cb0c7b01d743fbc6116a902379c7238': 'USDC', '0x55d398326f99059ff775485246999027b3197955': 'USDT' }
 const NATIVE: Record<string, string> = { '11155111': 'ETH', '1': 'ETH', '296': 'HBAR', '295': 'HBAR', '8453': 'ETH', '143': 'MON', '56': 'BNB' }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`
-const scan = (a: string) => `<a href="https://sepolia.etherscan.io/address/${a}" target="_blank" rel="noopener">${short(a)}</a>`
+const scan = (a: string) => `<a href="https://etherscan.io/address/${a}" target="_blank" rel="noopener">${short(a)}</a>`
 
 async function editRights(id: AgentIdentity, agent: Address) {
   const name = dnsEncode(id.name)
@@ -27,7 +32,7 @@ async function editRights(id: AgentIdentity, agent: Address) {
     ['agent-context (its status)', encodeFunctionData({ abi: RESOLVER_ABI, functionName: 'setText', args: [name, 'agent-context', 'probe'] })],
     ['ETH address', encodeFunctionData({ abi: RESOLVER_ABI, functionName: 'setAddress', args: [name, 60n, '0x000000000000000000000000000000000000dEaD'] })],
     ['payment-preference', encodeFunctionData({ abi: RESOLVER_ABI, functionName: 'setData', args: [name, 'payment-preference', '0x'] })],
-    ['listed accounts', encodeFunctionData({ abi: RESOLVER_ABI, functionName: 'setData', args: [name, 'accounts[11155111]', '0x'] })],
+    ['listed accounts', encodeFunctionData({ abi: RESOLVER_ABI, functionName: 'setData', args: [name, 'accounts[56]', '0x'] })],
     ['description', encodeFunctionData({ abi: RESOLVER_ABI, functionName: 'setText', args: [name, 'description', 'probe'] })],
   ]
   return Promise.all(tries.map(async ([what, data]) => {
@@ -42,14 +47,15 @@ async function editRights(id: AgentIdentity, agent: Address) {
 
 async function lookup(name: string) {
   const out = $('result')
-  out.innerHTML = '<p class="muted">Reading Sepolia…</p>'
+  out.innerHTML = '<p class="muted">Reading Ethereum mainnet…</p>'
   history.replaceState(null, '', `#${name}`)
-  const id = await readAgent(pub, name, { extraText: ['hedera-account', 'agent-endpoint[hcs]'] }).catch(() => null)
+  const id = await readAgent(pub, name, { ...READ, extraText: ['hedera-account', 'agent-endpoint[hcs]'] }).catch(() => null)
   if (!id) {
-    out.innerHTML = `<p class="err">${esc(name)} does not resolve on Sepolia ENSv2.</p>`
+    out.innerHTML = `<p class="err">${esc(name)} does not resolve on Ethereum mainnet.</p>`
     return
   }
-  const rights = id.address ? await editRights(id, id.address) : []
+  const agentKey = AGENT_KEYS[id.name] ?? id.address
+  const rights = agentKey ? await editRights(id, agentKey) : []
   const pay = id.payTo === null ? '<span class="muted">none</span>' : id.payTo.map((p, i) => {
     const chain = CHAINS[String(p.chainId)] ?? `chain ${p.chainId}`
     const asset = p.token ? (TOKENS[p.token.toLowerCase()] ?? short(p.token)) : NATIVE[String(p.chainId)] ?? 'native'
@@ -82,7 +88,7 @@ async function lookup(name: string) {
 async function pay(input: string) {
   const out = $('payresult')
   out.textContent = 'Resolving…'
-  const a = await resolveAddress(pub, input.trim().toLowerCase()).catch(() => null)
+  const a = await resolveAddress(pub, input.trim().toLowerCase(), UR).catch(() => null)
   out.innerHTML = a ? `Send to ${scan(a)} <span class="muted">(${esc(input)})</span>` : `<span class="err">${esc(input)} has no address</span>`
 }
 
@@ -94,7 +100,7 @@ $('payform').addEventListener('submit', (e) => {
   e.preventDefault()
   void pay(($('to') as HTMLInputElement).value)
 })
-const initial = decodeURIComponent(location.hash.slice(1)) || 'artemis.0x4agent.eth'
+const initial = decodeURIComponent(location.hash.slice(1)) || 'artemis.420meme.eth'
 ;($('name') as HTMLInputElement).value = initial
 void lookup(initial)
 void formatUnits
