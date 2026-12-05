@@ -9,7 +9,7 @@
 **Description:**
 0x4 is a live self-custody wallet. Every user can run an AI Wallet, an agent that swaps and pays on its own inside limits the owner sets. For Agentic Markets we shipped three features into it.
 - **Uniswap route.** The wallet's swaps now ask the Uniswap Trading API alongside the existing route and take whichever guarantees more. Before signing, the agent decodes Uniswap's calldata itself: documented proxy and router only, plain swap commands, every output to the wallet, our fee only to our fee wallet, exact approvals. Live swap on Sepolia; on five mainnet pairs Uniswap won every time (+0.19–0.25%).
-- **ENS identity.** Each AI Wallet gets a name under 0x4agent.eth on ENSv2 (Sepolia), with these records:
+- **ENS identity.** Each AI Wallet gets a name under 420meme.eth on ENSv2, live on Ethereum mainnet (artemis.420meme.eth), with these records:
   - ENSIP-26 agent-context and endpoints;
   - ENSIP-28 owned accounts, each with an EIP-712 consent signed by the account;
   - ENSIP-31 payment preferences.
@@ -27,7 +27,7 @@
 - TypeScript and viem, in three open packages that plug into the closed-source wallet through its existing `SwapAggregator` interface and spending limits.
 - **Uniswap:** Trading API `/quote` and `/swap` with `x-permit2-disabled` and router 2.1.2. Our own decoder covers the proxy and Universal Router commands, including V4 action plans and `PAY_PORTION`/`PAY_PORTION_FULL_PRECISION`. `integratorFees` carries the wallet's fee. `BestOfAggregator` ranks routes by the minimum the calldata enforces.
 - **ENS:**
-  - ENSv2 contracts on Sepolia: ETHRegistrar commit/reveal in MockUSDC, a VerifiableFactory-deployed UserRegistry for the subnames, and one PermissionedResolver per agent, with `grantSetterRoles` scoped to `setText(agent-context)`;
+  - ENSv2 contracts on Ethereum mainnet: 420meme.eth's UserRegistry for the subnames, and the agent's own PermissionedResolver deployed through ENS's VerifiableFactory with every record written in its initializer; the owner grants the agent key `setText(agent-context)` only and attaches the resolver;
   - reads through the Universal Resolver, with ENSIP-28 ecrecover/ERC-1271 checks;
   - the live page is esbuild-bundled and hosted on GitHub Pages.
 - **Hedera:**

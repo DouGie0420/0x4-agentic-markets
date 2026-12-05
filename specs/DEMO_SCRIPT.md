@@ -30,11 +30,11 @@ Short sentences, meant to be read aloud. **[Screen]** says what to show.
 
 ### 1:10 – 2:10 · ENS identity for agents
 
-**[Screen]** Browser: dougie0420.github.io/0x4-agentic-markets, `artemis.0x4agent.eth`. Scroll slowly.
+**[Screen]** Browser: dougie0420.github.io/0x4-agentic-markets, `artemis.420meme.eth`. Scroll slowly.
 
-> Second, identity. Every AI Wallet gets a name, like artemis dot 0x4agent dot eth, on ENS v2.
+> Second, identity. Every AI Wallet gets a name, like artemis dot 420meme dot eth, on ENS v2, on Ethereum mainnet.
 > Everything here is read live from the chain.
-> What the agent is and what its limits are. Its accounts on Sepolia and on Hedera, each with a signed consent, verified right here. What it wants to be paid in.
+> What the agent is and what its limits are. Its accounts on BNB Chain and on Hedera, each with a signed consent, verified right here. What it wants to be paid in.
 
 **[Screen]** The "What the agent's own key can change" card.
 
