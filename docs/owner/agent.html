@@ -66,12 +66,12 @@ async function main() {
 }
 async function send(to, data, label) {
   const eth = window.ethereum
-  if (!eth) { log('没有检测到钱包插件，请在 MetaMask 浏览器里打开。'); return }
+  if (!eth) { log('没有检测到钱包。请在 0x4 App 的内置浏览器（发现页网址栏）或 MetaMask 里打开这个页面。'); return }
   try {
     const [from] = await eth.request({ method: 'eth_requestAccounts' })
-    if (from.toLowerCase() !== T.owner.toLowerCase()) { log('请在 MetaMask 里切换到 ' + T.owner + ' 再试。'); return }
+    if (from.toLowerCase() !== T.owner.toLowerCase()) { log('当前钱包是 ' + from + '，请换成 ' + T.owner + ' 再试。'); return }
     await eth.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: T.chainIdHex }] })
-    log(label + '：请在 MetaMask 里核对并确认…')
+    log(label + '：请在钱包里核对并确认…')
     const hash = await eth.request({ method: 'eth_sendTransaction', params: [{ from, to, data }] })
     log('已发出：' + T.explorer + '/tx/' + hash + '\n等待上链…')
     for (let i = 0; i < 120; i++) {
