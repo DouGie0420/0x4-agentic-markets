@@ -19,7 +19,7 @@ Short sentences, meant to be read aloud. **[Screen]** says what to show.
 
 > First, swaps. Until now, our swaps on EVM chains went through one route.
 > Now the wallet asks Uniswap at the same time and takes whichever guarantees more.
-> Same fee for us on both. On five mainnet pairs, Uniswap wins every time, by about a fifth of a percent.
+> Same fee for us on both. Sometimes Uniswap wins, sometimes the old route. The user always gets the better one.
 
 **[Screen]** Phone: the 0x4 app, Swap, 0.01 BNB to USDT on BNB Chain. Show the quote, confirm, then open the tx on BscScan (bscscan.com/tx/0x4e47aca7…e1e9): Universal Router, 4.375 USDT to the wallet, 0.033 USDT fee to the 0x4 fee wallet.
 

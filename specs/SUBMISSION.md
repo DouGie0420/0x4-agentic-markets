@@ -8,7 +8,7 @@
 
 **Description:**
 0x4 is a live self-custody wallet. Every user can run an AI Wallet, an agent that swaps and pays on its own inside limits the owner sets. For Agentic Markets we shipped three features into it.
-- **Uniswap route.** The wallet's swaps now ask the Uniswap Trading API alongside the existing route and take whichever guarantees more. Before signing, the agent decodes Uniswap's calldata itself: documented proxy and router only, plain swap commands, every output to the wallet, our fee only to our fee wallet, exact approvals. Live on BNB Chain mainnet in the shipped app (0.01 BNB → 4.375 USDT through the Universal Router, fee paid by the router to the 0x4 fee wallet: bscscan.com/tx/0x4e47aca7…e1e9); on five mainnet pairs Uniswap won every time (+0.19–0.25%).
+- **Uniswap route.** The wallet's swaps now ask the Uniswap Trading API alongside the existing route and take whichever guarantees more. Before signing, the agent decodes Uniswap's calldata itself: documented proxy and router only, plain swap commands, every output to the wallet, our fee only to our fee wallet, exact approvals. Live on BNB Chain mainnet in the shipped app (0.01 BNB → 4.375 USDT through the Universal Router, fee paid by the router to the 0x4 fee wallet: bscscan.com/tx/0x4e47aca7…e1e9); on five mainnet pairs Uniswap won 5 of 5 on 2026-12-04 (+0.19–0.25%) and 3 of 5 on 2026-12-05 (Base, Arbitrum, BNB Chain, +0.21–0.24%), which is why the wallet asks both on every swap.
 - **ENS identity.** Each AI Wallet gets a name under 420meme.eth on ENSv2, live on Ethereum mainnet (artemis.420meme.eth), with these records:
   - ENSIP-26 agent-context and endpoints;
   - ENSIP-28 owned accounts, each with an EIP-712 consent signed by the account;

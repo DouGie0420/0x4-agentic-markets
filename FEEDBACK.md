@@ -17,7 +17,7 @@ Everything below was observed on the live API with our own key; request IDs are 
 - `x-permit2-disabled` fits approve-then-swap engines exactly. `permitData` is `null` as documented.
 - `aggregatedOutputs` is the clearest field in the response: one entry per recipient, with `minAmount`. With a fee, it is the only place that states what the swapper really gets.
 - Split routes across v3 and v4 on Sepolia (85/15) came back in under a second, and the calldata minimum matched `minimumAmount` to 1 wei.
-- `integratorFees` lets a wallet keep its fee while routing through Uniswap. Same fee as our other route, and Uniswap still won by 0.19–0.25% on 5 of 5 mainnet pairs (`packages/uniswap-route/scripts/compare-mainnet.ts`).
+- `integratorFees` lets a wallet keep its fee while routing through Uniswap. Same fee as our other route, and Uniswap still won by 0.19–0.25% on 5 of 5 mainnet pairs on 2026-12-04, and on 3 of 5 on 2026-12-05 (`packages/uniswap-route/scripts/compare-mainnet.ts`).
 
 ## Problems we hit (with what we did)
 
