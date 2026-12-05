@@ -50,7 +50,8 @@ async function main() {
   const checks = []
   checks.push(['解析器用的是 ENS 官方合约代码', addrOf(await rpc('eth_getStorageAt', [T.resolver, T.implSlot, 'latest'])) === T.resolverImpl.toLowerCase()])
   checks.push(['你拥有解析器的全部权限', BigInt(await rpc('eth_call', [{ to: T.resolver, data: C.ownerAllData }, 'latest'])) === 1n])
-  checks.push(['身份资料已写好（地址指向 AI 钱包）', addrOf(await rpc('eth_call', [{ to: T.resolver, data: C.addrData }, 'latest'])) === '0x6d383d30550d11254fb6f16c5dafc0f551feee5b'])
+  // ENSv2 的解析器要带完整名字读（resolve），直接按节点读会被拒
+  checks.push(['身份资料已写好（地址指向 AI 钱包）', addrOf(await rpc('eth_call', [{ to: T.resolver, data: C.resolveAddrData }, 'latest'])) === '0x6d383d30550d11254fb6f16c5dafc0f551feee5b'])
   const agentCan = await can(T.agentAllowed), agentCannot = !(await can(T.agentDenied))
   const attached = addrOf(await rpc('eth_call', [T.getResolver, 'latest'])) === T.resolver.toLowerCase()
   checks.push(['智能体钥匙改不了地址', agentCannot])

@@ -1,0 +1,22 @@
+{
+  "name": "artemis.420meme.eth",
+  "resolver": "0x908FA0679d236d03dE47E5adba5Fcc897690AEDf",
+  "deployTx": "0xc49e4235e6ec3863fd0c39feddd2a5be7028af814a9a191e16ae3ed8e72421f0",
+  "owner": "0x4695F0ea37337d627AF1A42A8F33F3c78F08D000",
+  "agentKey": "0xCf30213129f8b59FF6fDB812AeA60D731b55F2eF",
+  "aiWallet": "0x6D383D30550d11254fB6f16C5dafC0F551fEEE5b",
+  "accounts": [
+    {
+      "chainId": 56,
+      "address": "0x6D383D30550d11254fB6f16C5dafC0F551fEEE5b",
+      "expiresAt": "1827970827",
+      "signature": "0x1f999638b94bf07b50425f25fe5f5b882fb8b6406fbffa4933ef61960ade192951e8cb6d30ee9c7b2dbac7b3bc1b5f0c70396458b908ba4d1eb35fc7d6e645131c"
+    },
+    {
+      "chainId": 296,
+      "address": "0x6D383D30550d11254fB6f16C5dafC0F551fEEE5b",
+      "expiresAt": "1827970827",
+      "signature": "0xfa218673248b16ed83454dfef175b8302c9d6eadcf51896787ca47f2305e5d735a97c3e0729b6aacdc3426e4d8d0b38862ec389bcb9c4d4019aa5f2f3f7022231b"
+    }
+  ]
+}
