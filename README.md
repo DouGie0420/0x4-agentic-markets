@@ -187,6 +187,28 @@ What is on that topic so far (2026-12-04, all from the live node):
 
 The rest of this section describes `packages/hedera-agent`, a self-contained version of the same loop that anyone can run with one testnet key. It has a rule-based or LLM decider, the same owner-limit guard, owner-signed approvals, and its own HCS topic. We built it first, and it is the reproducible reference.
 
+### Two agents that pay each other: x402 on Hedera
+
+Since 2026-12-05 the reference agent does not decide alone. A second agent, the **analyst**, has its own Hedera account ([`0.0.11744021`](https://hashscan.io/testnet/account/0.0.11744021)) and sells an HBAR signal (trend, RSI, volatility: accumulate / take-profit / wait, with a confidence) at `GET /signal/hbar`, behind **x402**. Before each decision the **trader** pays for that signal with its own HBAR and treats it as advice:
+
+- payment: x402 `exact` scheme in HBAR (0.1 HBAR), through the [Blocky402](https://blocky402.com/) facilitator, which checks and submits the trader's signed transfer and pays the network fee;
+- guardrails on data spend: a per-signal cap and a daily data budget; over either, the trader does not pay and decides alone;
+- the signal can resize a buy (+25% on a confident accumulate, half on take-profit) but never flips the decision, and the owner's limits still apply;
+- what the trader bought, from whom, for how much, and the x402 settlement transaction go into its HCS decision record.
+
+Live on testnet (2026-12-05): the trader paid 0.1 HBAR ([x402 settlement](https://hashscan.io/testnet/transaction/0.0.7162784@1796467616.703150998): `0.0.11714644 -> 0.0.11744021`), got "accumulate, confidence 0.35", ignored it as low confidence, bought $2.50 of HBAR on its own reading ([swap](https://hashscan.io/testnet/transaction/0xf2ac20f1b0d1b8fdd3435839db9379fd4286dcbf1e786ea628b14bca9cea7296)), and logged both on HCS ([#8, #9](https://hashscan.io/testnet/topic/0.0.11720151)).
+
+Code: [`src/signal.ts`](packages/hedera-agent/src/signal.ts) (analyst service, buyer, data budget), built on the official `@x402/core`, `@x402/hedera`, `@x402/express` and `@x402/fetch`.
+
+```bash
+ANALYST_ACCOUNT=0.0.x npx tsx packages/hedera-agent/scripts/analyst.ts                      # the analyst agent, x402-gated
+SIGNAL_URL=http://127.0.0.1:8790/signal/hbar AGENT_KEY=... npx tsx packages/hedera-agent/scripts/run.ts   # the trader buys, then decides
+```
+
+### On-chain agent identity: ERC-8004, tied to ENS
+
+The node's agent is registered in the official **ERC-8004 IdentityRegistry on Hedera testnet** ([`0x8004…BD9e`](https://hashscan.io/testnet/address/0x8004A818BFB912233c491871b3d84c89A494BD9e)) as **agent #335** ([register tx](https://hashscan.io/testnet/transaction/0xc6e7be436ebc2cdfa8b9ea6ae1b121abc0b91ac055c5d228a036004e1c5091a7)). The owner holds the identity; its `agentWallet` is the node's AI Wallet, which signed the `AgentWalletSet` consent on the node with its own key holder ([tx](https://hashscan.io/testnet/transaction/0x7c0e49397dee64d61e702726dd83de67fc89528ec61693dc4a59c775f4ebd0fc)). The [registration file](docs/agent/artemis.json) lists its ENS name `artemis.420meme.eth`, and the ENS name points back with the ENSIP-25 record `agent-registration[<ERC-7930 registry>][335]`. Script: [`erc8004-register.ts`](packages/ens-agent-id/scripts/erc8004-register.ts).
+
 **What it does.** Each cycle, the AI Wallet's Hedera agent:
 1. reads the market;
 2. decides whether to buy HBAR and how much (a "smart DCA");
