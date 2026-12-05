@@ -4,3 +4,4 @@ dist/
 .env.*
 *.log
 .DS_Store
+packages/hedera-agent/deployments/data-budget.testnet.json

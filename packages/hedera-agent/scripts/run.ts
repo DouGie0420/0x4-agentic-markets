@@ -10,6 +10,7 @@ import { snapshot } from '../src/market.js'
 import { hashscanTopic, hashscanTx } from '../src/chain.js'
 import { runCycle } from '../src/agent.js'
 import { AGENT_KEY, clients, LEDGER_FILE, state } from './common.js'
+import { DataBudget, signalBuyer, TINYBAR_PER_HBAR } from '../src/signal.js'
 
 const s = state()
 if (!s.accountId || !s.topicId || !s.owner) throw new Error('Run scripts/fund.ts first')
@@ -29,6 +30,17 @@ const gemini: Complete = async (prompt) => {
   return j.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? ''
 }
 const decider = process.env.DECIDER === 'llm' ? new LlmDecider(gemini, process.env.GEMINI_MODEL ?? 'gemini-2.5-flash') : new SmartDcaDecider()
+// SIGNAL_URL: buy the analyst agent's signal over x402 before deciding (MAX_SIGNAL_TINYBAR per signal, DATA_BUDGET_HBAR a day)
+const signal = process.env.SIGNAL_URL
+  ? signalBuyer({
+      url: process.env.SIGNAL_URL,
+      accountId: s.accountId,
+      keyHex: AGENT_KEY(),
+      maxPriceTinybar: BigInt(process.env.MAX_SIGNAL_TINYBAR ?? '20000000'),
+      budget: new DataBudget(new URL('../deployments/data-budget.testnet.json', import.meta.url).pathname, BigInt(process.env.DATA_BUDGET_HBAR ?? '2') * TINYBAR_PER_HBAR),
+      log: (l) => console.log(l),
+    })
+  : undefined
 const audit = new AuditLog({ operatorId: s.accountId, operatorKeyHex: AGENT_KEY(), topicId: s.topicId })
 const r = await runCycle({
   name: s.name ?? 'artemis.0x4agent.eth',
@@ -42,6 +54,7 @@ const r = await runCycle({
   owner: s.owner as `0x${string}`,
   snapshot: () => snapshot({ ...(process.env.NEWS_URL ? { newsUrl: process.env.NEWS_URL } : {}) }),
   log: console.log,
+  ...(signal ? { signal } : {}),
 })
 audit.close()
 console.log(`outcome: ${r.outcome}${r.tx ? ` ${hashscanTx(r.tx)}` : ''}${r.pending ? ` approval id ${r.pending.id}` : ''}`)

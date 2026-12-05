@@ -11,6 +11,7 @@
     "build:ens-demo": "esbuild apps/ens-demo/src/main.ts --bundle --minify --format=iife --target=es2022 --outfile=apps/ens-demo/app.js && cp apps/ens-demo/index.html apps/ens-demo/app.js docs/"
   },
   "devDependencies": {
+    "@types/express": "^4.17.25",
     "@types/node": "^24.0.0",
     "esbuild": "^0.25.12",
     "tsx": "^4.20.0",
@@ -19,6 +20,11 @@
   },
   "dependencies": {
     "@hiero-ledger/sdk": "^2.81.0",
+    "@x402/core": "^2.33.0",
+    "@x402/express": "^2.33.0",
+    "@x402/fetch": "^2.33.0",
+    "@x402/hedera": "^2.33.0",
+    "express": "^4.22.3",
     "viem": "^2.37.0"
   }
 }

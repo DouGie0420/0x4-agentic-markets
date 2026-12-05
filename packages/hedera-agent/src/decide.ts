@@ -14,6 +14,7 @@
  *                    stands (and the log says so).
  */
 import type { MarketSnapshot } from './market.js'
+import type { Signal } from './signal.js'
 
 export interface Decision {
   action: 'buy' | 'sell' | 'hold'
@@ -27,6 +28,8 @@ export interface DecideContext {
   baseUsd: number
   /** Spent today, to let the decider pace itself (the guard enforces the cap anyway). */
   spentTodayUsd: number
+  /** The analyst agent's paid signal (x402), when the trader bought one this cycle: advice, not an order. */
+  signal?: Signal
 }
 
 export interface Decider {
@@ -72,6 +75,13 @@ export class SmartDcaDecider implements Decider {
       m *= 0.5
       reasons.push(`very volatile (${s.vol24hPct}% over 24h): halved`)
     }
+    // A second opinion from the analyst agent (bought over x402): it nudges the size, never flips the decision.
+    const sig = ctx.signal
+    if (sig && sig.confidence >= 0.5) {
+      if (sig.view === 'accumulate') { m *= 1.25; reasons.push(`analyst agent: accumulate (${sig.confidence}): +25%`) }
+      else if (sig.view === 'take-profit') { m *= 0.5; reasons.push(`analyst agent: take profit (${sig.confidence}): halved`) }
+      else reasons.push(`analyst agent: wait (${sig.confidence})`)
+    } else if (sig) reasons.push(`analyst agent: ${sig.view}, low confidence (${sig.confidence}): ignored`)
     const amountUsd = r2(Math.max(0, ctx.baseUsd * m))
     if (amountUsd < 0.5) return { action: 'hold', amountUsd: 0, reasons: [...reasons, 'resulting buy under $0.50: skip'], decider: this.id }
     return { action: 'buy', amountUsd, reasons, decider: this.id }
@@ -96,6 +106,7 @@ export class LlmDecider implements Decider {
       `Base amount: $${ctx.baseUsd}. Already spent today: $${ctx.spentTodayUsd}.`,
       `Market snapshot (JSON): ${JSON.stringify(s)}`,
       `A rule-based reference decision (you may disagree): ${JSON.stringify({ action: reference.action, amountUsd: reference.amountUsd, reasons: reference.reasons })}`,
+      ...(ctx.signal ? [`A signal you paid another agent for (its own analysis, advice only, you decide): ${JSON.stringify({ view: ctx.signal.view, confidence: ctx.signal.confidence, reasons: ctx.signal.reasons })}`] : []),
       'Answer with JSON only, no prose: {"action":"buy"|"sell"|"hold","amountUsd":number,"reasons":["short reason", ...]} (at most 4 reasons, each under 120 characters).',
     ].join('\n')
     let text: string

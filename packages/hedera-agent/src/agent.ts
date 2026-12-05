@@ -8,6 +8,7 @@
  * "0x4 approve <id>" from the owner's address. The agent's key cannot
  * approve its own request; in the 0x4 app this is the one-tap approval card.
  */
+import type { Purchase } from './signal.js'
 import { erc20Abi, formatUnits, getAddress, verifyMessage, type Account, type Address, type Chain, type Hex, type PublicClient, type Transport, type WalletClient } from 'viem'
 import { NATIVE_EEEE } from '../../uniswap-route/src/addresses.js'
 import { hashscanTx, SAUCERSWAP_TESTNET, tinybarToHbar, weibarToTinybarFloor } from './chain.js'
@@ -28,6 +29,8 @@ export interface AgentDeps {
   audit: AuditLog
   owner: Address
   snapshot: () => Promise<MarketSnapshot>
+  /** Buys the analyst agent's signal over x402 before deciding (signal.ts signalBuyer); null: decide alone. */
+  signal?: () => Promise<Purchase | null>
   slippageBps?: number
   log?: (line: string) => void
 }
@@ -38,7 +41,9 @@ export interface CycleResult { decision: Decision; outcome: 'bought' | 'sold' | 
 
 export async function runCycle(d: AgentDeps): Promise<CycleResult> {
   const snap = await d.snapshot()
-  const decision = await d.decider.decide(snap, { baseUsd: d.baseUsd, spentTodayUsd: d.ledger.spentToday() })
+  const bought = d.signal ? await d.signal() : null
+  if (bought) d.log?.(`bought a signal from ${bought.signal.from} for ${bought.paidTinybar} tinybar (${bought.paymentTx ?? 'no tx id'}): ${bought.signal.view} ${bought.signal.confidence}`)
+  const decision = await d.decider.decide(snap, { baseUsd: d.baseUsd, spentTodayUsd: d.ledger.spentToday(), ...(bought ? { signal: bought.signal } : {}) })
   const verdict = check(decision, d.limits, d.ledger)
   d.log?.(`decision ${decision.action} $${decision.amountUsd} (${decision.decider}): ${decision.reasons.join('; ')} -> ${verdict.verdict}`)
   const hcs: CycleResult['hcs'] = []
@@ -50,6 +55,7 @@ export async function runCycle(d: AgentDeps): Promise<CycleResult> {
     market: { price: snap.price, ma168: snap.ma168, rsi14: snap.rsi14, vol24hPct: snap.vol24hPct, change24hPct: snap.change24hPct, trusted: snap.trusted, src2gapBps: snap.secondSource?.gapBps },
     decision: { action: decision.action, usd: decision.amountUsd, by: decision.decider, why: decision.reasons.slice(0, 5).map((r) => r.slice(0, 110)) },
     limits: { single: d.limits.maxSingleUsd, daily: d.limits.dailyMaxUsd, spentToday: d.ledger.spentToday() },
+    ...(bought ? { signal: { from: bought.signal.from, view: bought.signal.view, confidence: bought.signal.confidence, paidTinybar: bought.paidTinybar, x402Tx: bought.paymentTx } } : d.signal ? { signal: 'not bought' } : {}),
     verdict: verdict.verdict,
     ...(verdict.verdict === 'held' ? { approvalId: verdict.pending.id, heldBecause: verdict.pending.why } : {}),
     ...(verdict.verdict === 'skip' ? { skipped: verdict.why } : {}),
