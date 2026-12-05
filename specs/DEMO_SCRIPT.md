@@ -21,9 +21,9 @@ Short sentences, meant to be read aloud. **[Screen]** says what to show.
 > Now the wallet asks Uniswap at the same time and takes whichever guarantees more.
 > Same fee for us on both. On five mainnet pairs, Uniswap wins every time, by about a fifth of a percent.
 
-**[Screen]** Terminal: `live-sepolia.ts` output. Click the swap tx on Etherscan.
+**[Screen]** Phone: the 0x4 app, Swap, 0.01 BNB to USDT on BNB Chain. Show the quote, confirm, then open the tx on BscScan (bscscan.com/tx/0x4e47aca7…e1e9): Universal Router, 4.375 USDT to the wallet, 0.033 USDT fee to the 0x4 fee wallet.
 
-> Here is a real swap on Sepolia.
+> Here is a real swap on mainnet, in the shipped app.
 > An agent signs what it's given, so we don't trust the API's JSON. We decode the transaction itself.
 > It must go through Uniswap's own contracts, pay only our wallet, and use plain swap commands.
 > The approval is exact, and it's reset to zero afterwards.

@@ -33,7 +33,19 @@ The interface file [`packages/uniswap-route/src/aggregator.ts`](packages/uniswap
 
 **What it does.** Swaps in the 0x4 wallet and in the AI Wallet now ask Uniswap (Trading API, v2/v3/v4) alongside the existing route. They take whichever guarantees the higher output, and refuse any Uniswap transaction they cannot fully read.
 
-Live on Sepolia (test wallet `0x7D04…c6F9`):
+**Live on BNB Chain mainnet, in the shipped 0x4 app** (iOS build 1206, 2026-12-05). The wallet quoted both routes, Uniswap guaranteed more, so the app sent the swap through Uniswap's Universal Router:
+
+```
+pay 0.01 BNB -> USDT        route: Uniswap (Universal Router 2.1.2, BNB Chain)
+app showed: minimum 4.325041 USDT, fee 0.75%
+received:   4.375249 USDT to the user's wallet 0x4695…D000
+fee:        0.033062 USDT straight to the 0x4 fee wallet 0x5F47…D338 (paid by the router, checked in the calldata)
+```
+[swap tx on BscScan](https://bscscan.com/tx/0x4e47aca743145e9216f7c77e4e59b8619a4d46d8809ce8d1cb7e7aa9f957e1e9)
+
+The AI Wallet on every user's node asks Uniswap too, through the 0x4 gateway (the Uniswap key stays on the gateway).
+
+Earlier, the same route on Sepolia (test wallet `0x7D04…c6F9`), with an ERC-20 sold through the proxy and an exact approval:
 
 ```
 route won: uniswap  uniswap-v4 0.01%>0.05% 15% | uniswap-v3 0.01% 85%
