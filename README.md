@@ -10,7 +10,7 @@ New features for **0x4**, a live self-custody wallet with a built-in **AI Wallet
 | 2. ENS identity for every AI agent | [`packages/ens-agent-id`](packages/ens-agent-id) + live page [`apps/ens-demo`](apps/ens-demo) | ENS |
 | 3. A DeFi agent that decides for itself on Hedera | [`packages/hedera-agent`](packages/hedera-agent) | Hedera |
 
-The three connect: `artemis.0x4agent.eth` (ENS) is the demo AI Wallet's name. It lists the agent's Hedera account with a signed consent and points to its Hedera decision log, and its swaps go through the Uniswap route on EVM chains and SaucerSwap on Hedera.
+The three connect: `artemis.420meme.eth` (ENS, Ethereum mainnet) is the demo AI Wallet's name. It lists the agent's Hedera account with a signed consent and points to its Hedera decision log, and its swaps go through the Uniswap route on EVM chains and SaucerSwap on Hedera.
 
 Spec written before coding: [`specs/SPEC.md`](specs/SPEC.md).
 
@@ -101,9 +101,9 @@ Feedback on the API: [`FEEDBACK.md`](FEEDBACK.md).
 
 ---
 
-## Feature 2: ENS identity for AI agents (ENSv2, Sepolia)
+## Feature 2: ENS identity for AI agents (ENSv2, Ethereum mainnet)
 
-**What it does.** Every AI Wallet gets a name under `0x4agent.eth`. The name says, in ENS records anyone can read:
+**What it does.** Every AI Wallet gets a name under `420meme.eth`. The name says, in ENS records anyone can read:
 - what the agent is and how it is limited (ENSIP-26 `agent-context`);
 - how to reach it (`agent-endpoint[...]`);
 - which accounts are its own, each with a signed consent (ENSIP-28);
@@ -111,23 +111,23 @@ Feedback on the API: [`FEEDBACK.md`](FEEDBACK.md).
 
 **The key point.** The owner holds the name. The agent's own key can change exactly one record, its status line. ENSv2's `PermissionedResolver` enforces this per record key, and the demo page asks the chain live to prove it.
 
-Live on Sepolia ENSv2:
+Live on Ethereum mainnet ENSv2:
 
 | | |
 |---|---|
-| Parent | `0x4agent.eth`: [register tx](https://sepolia.etherscan.io/tx/0xfa655af4176d95a867b88386adc053e50c73f4597f0bcf72e93d5846dc877f0a) (commit → reveal, paid in MockUSDC); subnames live in its own `UserRegistry` `0xff01…8e61` |
-| Agent | `artemis.0x4agent.eth`: [register tx](https://sepolia.etherscan.io/tx/0xe87736041dc095d7d5a7f024380d20bd808f32fd6856b2fb9142874053c942fe); its own resolver `0x7C8e…333f` |
-| Agent key | `0xCf30…F2eF`: granted only `setText(agent-context)` ([grant tx](https://sepolia.etherscan.io/tx/0xee808d8f7eaee712690ae5dc8f97897bd7fd056e27382cf3af09107714bd37ef)); it updated its own status ([tx](https://sepolia.etherscan.io/tx/0x445b3e7e84c1977af2fd98301787113ada47f9688a12a176d1e839ca69586e12)); setting its address, payment record or description is refused |
+| Parent | `420meme.eth`, held by the owner wallet `0x4695…D000`; subnames live in its own `UserRegistry` [`0x0c09…975c`](https://etherscan.io/address/0x0c0970E5e9C50988e9eFd333aF7EFd42A327975c) |
+| Agent | `artemis.420meme.eth`: its own `PermissionedResolver` [`0x908F…AEDf`](https://etherscan.io/address/0x908FA0679d236d03dE47E5adba5Fcc897690AEDf), deployed through ENS's `VerifiableFactory` with every record written in its initializer ([deploy tx](https://etherscan.io/tx/0xc49e4235e6ec3863fd0c39feddd2a5be7028af814a9a191e16ae3ed8e72421f0)); the owner attached it to the name ([attach tx](https://etherscan.io/tx/0x3199e30a2f6958c5287ee5593d023ee4eff0fbad22aa15f86b14a38e2d7ed73a)) |
+| Agent key | `0xCf30…F2eF`: granted only `setText(agent-context)` by the owner ([grant tx](https://etherscan.io/tx/0xd934ce4a73fc6615c4f0f55f8f62a4f3a53e0f5dd6d7ac30711b03792d3a9609)); setting its address, payment record, accounts or description is refused, and the demo page asks the chain live |
 
-Records on `artemis.0x4agent.eth`:
+Records on `artemis.420meme.eth`:
 
 | Record | Standard | Value |
 |---|---|---|
-| `addr` (ETH) | ENSIP-1/9 | the agent's spending address |
+| `addr` (ETH, and every EVM chain through ENSIP-19) | ENSIP-1/9/19 | the agent's AI Wallet `0x6D38…EE5b` |
 | `agent-context` | ENSIP-26 | who it is, its owner limits, its status (the only record the agent can write) |
 | `agent-endpoint[web]`, `agent-endpoint[hcs]` | ENSIP-26 | this repo; its Hedera decision log on HashScan |
-| `accounts[11155111]`, `accounts[296]`, plus one proof per account | ENSIP-28 | its accounts on Sepolia and Hedera testnet; each signed an EIP-712 `Consent`, verified by the reader |
-| `payment-preference` | ENSIP-31 | USDC on Sepolia, then HBAR on Hedera testnet, then ETH on Sepolia (ERC-7930 entries) |
+| `accounts[56]`, `accounts[296]`, plus one proof per account | ENSIP-28 | its accounts on BNB Chain and Hedera testnet; each signed an EIP-712 `Consent` on the node with its own key holder, verified by the reader |
+| `payment-preference` | ENSIP-31 | USDT on BNB Chain, then BNB, then HBAR on Hedera testnet (ERC-7930 entries) |
 
 **Code.**
 - Record encoders, tested against the ENSIPs' own examples: [`ensip.ts`](packages/ens-agent-id/src/ensip.ts).
@@ -141,13 +141,13 @@ Records on `artemis.0x4agent.eth`:
 
 **In the wallet.** The 0x4 app's send field now accepts an ENS name on any EVM chain. It looks up the chain's own address record first (ENSIP-11/19), then falls back to the ETH address. The resolved address is shown in full and resolved again just before sending, and the send is refused if the address changed in between. This is closed-source glue on the same branch.
 
-**Ethereum mainnet.** The 0x4 wallet uses `420meme.eth` for agent subnames. The verified owner wallet holds the name, and its address records point to the agent's AI Wallet. The [mainnet deployment manifest](packages/ens-agent-id/deployments/subnames-mainnet-420meme.json) lists the ENSv2 registry and resolver.
+**Every user's agent.** The 0x4 wallet gives each user's agent a name under `420meme.eth`. The verified owner wallet holds the name, and its address records point to the agent's AI Wallet. The [mainnet deployment manifest](packages/ens-agent-id/deployments/subnames-mainnet-420meme.json) lists the ENSv2 registry and shared resolver; `artemis` has its own resolver ([manifest](packages/ens-agent-id/deployments/mainnet-artemis.json), [script](packages/ens-agent-id/scripts/mainnet-agent.ts)).
 
-**Live demo page: https://dougie0420.github.io/0x4-agentic-markets/** (source [`apps/ens-demo`](apps/ens-demo)). Look up any `*.0x4agent.eth`, see its verified accounts and payment preferences, see what the agent's key may change, and resolve a name to pay it.
+**Live demo page: https://dougie0420.github.io/0x4-agentic-markets/** (source [`apps/ens-demo`](apps/ens-demo)). Look up any `*.420meme.eth`, see its verified accounts and payment preferences, see what the agent's key may change, and resolve a name to pay it.
 
 ```bash
-OWNER_KEY=... AGENT_KEY=... npx tsx packages/ens-agent-id/scripts/setup-sepolia.ts   # register parent + agent, prove the permissions
-npx tsx packages/ens-agent-id/scripts/show.ts artemis.0x4agent.eth                   # read it back
+npx tsx packages/ens-agent-id/scripts/mainnet-agent.ts typed                          # the ENSIP-28 consents the AI wallet signs
+REGISTRAR_KEY=... npx tsx packages/ens-agent-id/scripts/mainnet-agent.ts deploy <expiresAt> <sigBsc> <sigHedera>   # its own resolver; the owner grants + attaches on docs/owner/agent.html
 npm run build:ens-demo && npx serve apps/ens-demo                                      # the live page
 ```
 
@@ -166,7 +166,7 @@ The trader reads the market with its existing tools (weekly and daily direction,
 
 - Node AI wallet on Hedera testnet: [`0.0.11722604`](https://hashscan.io/testnet/account/0.0.11722604)
 - Its decision and trade log (HCS): [`0.0.11720746`](https://hashscan.io/testnet/topic/0.0.11720746)
-- The ENS name `artemis.0x4agent.eth` links to both, and lists the node's wallet as one of its accounts: the wallet signed its ENSIP-28 consent on the node with its own key holder, so the key never left it ([`link-node-wallet.ts`](packages/ens-agent-id/scripts/link-node-wallet.ts), [tx](https://sepolia.etherscan.io/tx/0x3b62599cf9af84e0c00803292d677d726f44d22dc6d378477fee282bb2014e2f)).
+- The ENS name `artemis.420meme.eth` links to both, and lists the node's wallet as one of its accounts: the wallet signed its ENSIP-28 consent on the node with its own key holder, so the key never left it ([`mainnet-agent.ts`](packages/ens-agent-id/scripts/mainnet-agent.ts), [tx](https://etherscan.io/tx/0xc49e4235e6ec3863fd0c39feddd2a5be7028af814a9a191e16ae3ed8e72421f0)).
 
 What is on that topic so far (2026-12-04, all from the live node):
 - #1, #2: a sell and a buy through the node's real `AiWalletService` on SaucerSwap, both confirmed;
