@@ -1,5 +1,5 @@
 /**
- * Lists the live node's AI Wallet (the 0x4 agent that trades on Hedera from the `.68` node) under the agent's name,
+ * Lists the live node's AI Wallet (the 0x4 agent that trades on Hedera from a live 0x4 node) under the agent's name,
  * ENSIP-28: the wallet signs its own consent on the node (its key never leaves it), the owner writes the list + proof.
  *
  *   1. npx tsx scripts/link-node-wallet.ts typed <address>   → prints the EIP-712 consent to sign (JSON)

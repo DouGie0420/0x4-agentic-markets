@@ -167,7 +167,7 @@ npm run build:ens-demo && npx serve apps/ens-demo                               
 
 ## Feature 3: a DeFi agent that decides for itself on Hedera
 
-**The agent is 0x4's own.** On Hedera, the decisions are made by the **0x4 AI Wallet's existing trading agent**, the same agent, strategy engine and owner limits that run every user's AI Wallet. It runs on a live node (`.68`, Hedera testnet). For the hackathon we gave the AI Wallet a new chain:
+**The agent is 0x4's own.** On Hedera, the decisions are made by the **0x4 AI Wallet's existing trading agent**, the same agent, strategy engine and owner limits that run every user's AI Wallet. It runs on a live 0x4 node, on Hedera testnet. For the hackathon we gave the AI Wallet a new chain:
 - Hedera in the wallet;
 - SaucerSwap as its route;
 - HBAR pricing for the owner's ceilings;

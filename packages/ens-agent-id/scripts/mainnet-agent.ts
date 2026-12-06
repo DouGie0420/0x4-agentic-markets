@@ -20,7 +20,7 @@ import { agentContextSetter, agentRecordCalls, dnsEncode, type ListedAccount } f
 
 const NAME = 'artemis.420meme.eth'
 const OWNER = getAddress('0x4695F0ea37337d627AF1A42A8F33F3c78F08D000') // 420meme.eth and artemis.420meme.eth owner
-const AI_WALLET = getAddress('0x6D383D30550d11254fB6f16C5dafC0F551fEEE5b') // the live node's AI wallet (.68)
+const AI_WALLET = getAddress('0x6D383D30550d11254fB6f16C5dafC0F551fEEE5b') // the live node's AI wallet
 const AGENT_KEY = getAddress('0xCf30213129f8b59FF6fDB812AeA60D731b55F2eF') // the agent's own key: may update its status only
 const HEDERA_ACCOUNT = '0.0.11722604'
 const HCS_TOPIC = '0.0.11720746'

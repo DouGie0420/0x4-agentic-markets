@@ -65,7 +65,7 @@ Package: `packages/hedera-agent`
 - **Guardrails**: the existing owner ceilings apply (single-spend cap, daily swap cap). A decision above the cap is not executed; it becomes a one-tap approval request to the owner. This is the "agent spending limits" feature promised at registration.
 - **Decision audit trail on HCS**: every decision (inputs, reasoning summary, action, tx hash or "held for approval") is submitted to a Hedera Consensus Service topic; the README links the topic on HashScan.
 - Stretch: the agent pays for one data call via x402 on Hedera testnet (Hedera transfer scheme through a public facilitator). **Done** with a second agent of our own: the analyst sells an HBAR signal behind x402 (0.1 HBAR, Blocky402 facilitator), the trader pays under a price cap and a daily data budget and treats it as advice.
-- Shipped on a live node: the decisions on Hedera come from the 0x4 AI Wallet's existing trading agent (node `.68`, HCS topic `0.0.11720746`); `packages/hedera-agent` is the self-contained reference version (HCS topic `0.0.11720151`).
+- Shipped on a live node: the decisions on Hedera come from the 0x4 AI Wallet's existing trading agent (a live 0x4 node, HCS topic `0.0.11720746`); `packages/hedera-agent` is the self-contained reference version (HCS topic `0.0.11720151`).
 - README covers setup, architecture and how the agent makes its decisions (Hedera requirement).
 
 ## Demo (2–4 min, recorded by the founder, real voice, desktop screen recording)
