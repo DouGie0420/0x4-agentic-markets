@@ -167,7 +167,7 @@ npm run build:ens-demo && npx serve apps/ens-demo                               
 
 ## Feature 3: a DeFi agent that decides for itself on Hedera
 
-**The agent is 0x4's own.** On Hedera, the decisions are made by the **0x4 AI Wallet's existing trading agent**, the same agent, strategy engine and owner limits that run every user's AI Wallet. It runs on a live 0x4 node, on Hedera testnet. For the hackathon we gave the AI Wallet a new chain:
+**The agent is 0x4's own.** On Hedera, the decisions are made by the **0x4 AI Wallet's existing trading agent**, the same agent, strategy engine and owner limits that run every user's AI Wallet. It runs on a live 0x4 node: on Hedera testnet from 2026-12-04, and **on Hedera mainnet with real HBAR since 2026-12-06**. For the hackathon we gave the AI Wallet a new chain:
 - Hedera in the wallet;
 - SaucerSwap as its route;
 - HBAR pricing for the owner's ceilings;
@@ -176,15 +176,28 @@ npm run build:ens-demo && npx serve apps/ens-demo                               
 
 The trader reads the market with its existing tools (weekly and daily direction, major support zones, Fibonacci retracements, RSI, news) and trades through its existing `wallet_swap` tool. The wallet refuses anything over the owner's limits. Details and the new node code: [`packages/hedera-agent/node-integration`](packages/hedera-agent/node-integration).
 
+**Hedera mainnet (since 2026-12-06, real HBAR).** The same node now runs on mainnet. The owner asked the agent in the 0x4 app, in plain words, to swap; the agent quoted SaucerSwap, the owner approved the card, and the agent swapped:
+
+| | |
+|---|---|
+| AI wallet on mainnet | [`0.0.10979152`](https://hashscan.io/mainnet/account/0.0.10979152) (`0x6D38…EE5b`, the address `artemis.420meme.eth` resolves to) |
+| Decision and trade log (HCS) | [`0.0.10979137`](https://hashscan.io/mainnet/topic/0.0.10979137) |
+| Sell: 20 HBAR → 0.978291 USDC | [tx](https://hashscan.io/mainnet/transaction/0xa500339f9484cfd69f39c0185661b8152b9516e8e394af4464477e7d15ba7429), HCS #2 |
+| Buy: 0.5 USDC → about 10.17 HBAR (exact approval first) | [tx](https://hashscan.io/mainnet/transaction/0x3d90ad9056bfd01fcdfa49acd7d64f6a5ca60fdab0303caf1917f81f7b714103), HCS #3 |
+
+HCS #1 is a hold decision from another 0x4 node that ran the same code for a few minutes while we set up. A swap asked for in chat waits for the owner's card when the conversation has read outside content; the card's first line ("Swap 20 HBAR for USDC on Hedera") is checked against the swap's arguments before it runs.
+
+**Hedera testnet (2026-12-04 → 12-06).**
 - Node AI wallet on Hedera testnet: [`0.0.11722604`](https://hashscan.io/testnet/account/0.0.11722604)
 - Its decision and trade log (HCS): [`0.0.11720746`](https://hashscan.io/testnet/topic/0.0.11720746)
 - The ENS name `artemis.420meme.eth` links to both, and lists the node's wallet as one of its accounts: the wallet signed its ENSIP-28 consent on the node with its own key holder, so the key never left it ([`mainnet-agent.ts`](packages/ens-agent-id/scripts/mainnet-agent.ts), [tx](https://etherscan.io/tx/0xc49e4235e6ec3863fd0c39feddd2a5be7028af814a9a191e16ae3ed8e72421f0)).
 
-What is on that topic (29 messages as of 2026-12-06, all from the live node):
+What is on the testnet topic (29 messages, all from the live node):
 - #1, #2: a sell and a buy through the node's real `AiWalletService` on SaucerSwap, both confirmed;
 - #3: a buy over the owner's single-spend ceiling, refused by the wallet before anything was signed;
 - #4 – #29: the trader's own hourly runs from 2026-12-04 to 12-05. HBAR fell from about $0.049 to $0.042 with the daily trend down, so by the playbook it held each time and logged why (the agent writes in its owner's language, Chinese). From #29 the agent signs as `artemis.420meme.eth`, its mainnet ENS name.
 - The trader's own model budget on this node is $1 a day; when it runs out, the scheduled run is skipped and nothing is logged until it resets.
+- On 2026-12-06 the node moved to mainnet, so this topic gets no new entries.
 
 The rest of this section describes `packages/hedera-agent`, a self-contained version of the same loop that anyone can run with one testnet key. It has a rule-based or LLM decider, the same owner-limit guard, owner-signed approvals, and its own HCS topic. We built it first, and it is the reproducible reference.
 

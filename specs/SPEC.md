@@ -2,12 +2,12 @@
 
 Track: **Continuity / Ship a Feature** (new features on top of the live, closed-source 0x4 wallet; the new work is open source here).
 Hacking window (Asia/Bangkok): 2026-12-04 00:00 → submission deadline 2026-12-07 00:00.
-Networks: planned as **Ethereum Sepolia (11155111)** for every demo; shipped on **Ethereum mainnet** (ENS), **BNB Chain mainnet** (Uniswap, real swap) and **Hedera testnet** (agent, x402, ERC-8004).
+Networks: planned as **Ethereum Sepolia (11155111)** for every demo; shipped on **Ethereum mainnet** (ENS), **BNB Chain mainnet** (Uniswap, real swap) and **Hedera testnet** (agent, x402, ERC-8004) and, since 12-06, **Hedera mainnet** (the node's agent, real HBAR).
 
 > **What changed during the build (2026-12-04 → 12-06).** This file started as the plan written before any code (the original is in the git history). It is now updated to what shipped:
 > - **ENS moved to Ethereum mainnet.** The parent is `420meme.eth` (ENSv2 on mainnet), not `0x4agent.eth` on Sepolia; the demo agent is `artemis.420meme.eth` with its own PermissionedResolver. The Sepolia `0x4agent.eth` setup was the first test run.
 > - **Uniswap went to mainnet.** A real swap through the Universal Router on BNB Chain from the shipped app (tx `0x4e47aca7…e1e9`), besides the Sepolia script.
-> - **Hedera:** the decisions come from the 0x4 AI Wallet's existing trading agent on a live node, not a separate small agent. Still Hedera testnet.
+> - **Hedera:** the decisions come from the 0x4 AI Wallet's existing trading agent on a live node, not a separate small agent. Testnet from 12-04; on 12-06 the node moved to **Hedera mainnet** (real HBAR, swaps on SaucerSwap, mainnet HCS topic `0.0.10979137`).
 > - **x402 and ERC-8004 (both stretch goals) were done:** a second agent sells an HBAR signal behind x402 and the trader pays for it; the agent is #335 in the ERC-8004 IdentityRegistry on Hedera testnet, linked both ways with its ENS name (ENSIP-25).
 >
 > The README describes the shipped state.

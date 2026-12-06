@@ -21,6 +21,8 @@
   - checks the owner's single and daily limits, then buys on SaucerSwap. A buy over a limit is held until the owner signs an approval;
   - logs every decision, approval and trade to its HCS topic.
 
+  It ran on Hedera testnet from 2026-12-04, and since 2026-12-06 it runs on **Hedera mainnet with real HBAR**: from the 0x4 app, the owner asked the agent in plain words, approved its card, and it sold 20 HBAR for USDC and bought HBAR back on SaucerSwap, both logged on its mainnet HCS topic.
+
   It doesn't decide alone. A second agent, the analyst, has its own Hedera account and sells an HBAR signal behind **x402**. Before each decision the trader pays for it with its own HBAR (0.1 HBAR, under a price cap and a daily data budget) and treats it as advice, not orders. The purchase and the settlement transaction go into the HCS record.
 
   The agent has an **ERC-8004** identity: agent #335 in the official IdentityRegistry on Hedera testnet, with its agentWallet set to the node's AI Wallet, which signed its own consent. The registration file lists the ENS name, and the ENS name points back with the ENSIP-25 `agent-registration` record. The agent's ENS name also links to its HCS topic.
@@ -45,7 +47,9 @@
 **Links:**
 - Repo: https://github.com/DouGie0420/0x4-agentic-markets
 - Live demo: https://dougie0420.github.io/0x4-agentic-markets/
-- HCS log: https://hashscan.io/testnet/topic/0.0.11720151
+- Hedera mainnet log (HCS): https://hashscan.io/mainnet/topic/0.0.10979137
+- Hedera mainnet swap: https://hashscan.io/mainnet/transaction/0xa500339f9484cfd69f39c0185661b8152b9516e8e394af4464477e7d15ba7429
+- HCS log (testnet): https://hashscan.io/testnet/topic/0.0.11720151
 - x402 settlement: https://hashscan.io/testnet/transaction/0.0.7162784@1796469400.115773318
 - ERC-8004 agent #335: https://hashscan.io/testnet/transaction/0xc6e7be436ebc2cdfa8b9ea6ae1b121abc0b91ac055c5d228a036004e1c5091a7
 
