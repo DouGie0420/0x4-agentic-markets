@@ -20,7 +20,7 @@ The three connect: `artemis.420meme.eth` (ENS, Ethereum mainnet) is the demo AI 
   0x4 was already live: a self-custody wallet on iOS, Android, web and Chrome, multi-chain, with a built-in AI Wallet agent that each user opens by minting and staking our NFT. The agent codes, designs, makes music and videos, and trades for its owner inside owner-set limits.
 - **What we added for Agentic Markets** (demo video, 3 min 46 s): https://dougie0420.github.io/0x4-agentic-markets/videos/agentic-markets-demo.mp4
   1. **Uniswap route**: the wallet and the AI Wallet ask Uniswap next to the old route and take the one that guarantees more; a real swap on BNB Chain mainnet from the shipped app.
-  2. **ENS names for agents**: `artemis.420meme.eth` on Ethereum mainnet (ENSv2); the owner holds the name, the agent's key can only update its status.
+  2. **ENS names for agents**: every 0x4 AI agent has its own identity: its own blockchain wallet and an ENS name under `420meme.eth`, and it can also have its own real phone number and email address. The demo agent is `artemis.420meme.eth` on Ethereum mainnet (ENSv2); the owner holds the name, the agent's key can only update its status.
   3. **A Hedera DeFi agent**: the 0x4 trading agent on Hedera, with owner limits, approvals and an HCS log; x402 between two agents and an ERC-8004 identity on testnet; since 2026-12-06 also on Hedera mainnet with real HBAR.
 
 Spec written before coding: [`specs/SPEC.md`](specs/SPEC.md) (with a note on what changed during the build).
