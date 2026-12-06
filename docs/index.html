@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>0x4 AI Wallet agents on ENS</title>
+<title>0x4 AI Wallet × Agentic Markets: live demo</title>
 <style>
   :root { --bg:#0b0d10; --card:#14181d; --line:#232a32; --text:#e7ecf1; --muted:#8b97a3; --ok:#3ddc97; --err:#ff6b6b; --accent:#7aa2ff; }
   * { box-sizing:border-box }
@@ -23,11 +23,29 @@
   .ok { color:var(--ok); font-weight:600 } .err { color:var(--err); font-weight:600 } .muted { color:var(--muted) } .small { font-size:12.5px; margin:10px 0 0 }
   .tag { font-size:11px; font-weight:500; color:var(--muted); border:1px solid var(--line); border-radius:6px; padding:1px 6px; margin-left:6px; vertical-align:2px }
   footer { color:var(--muted); font-size:12.5px; margin-top:30px }
+  .hub { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin:0 0 30px }
+  .hub a { display:block; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; color:var(--text) }
+  .hub a:hover { border-color:var(--accent); text-decoration:none }
+  .hub b { display:block; font-size:15px; margin:0 0 4px } .hub span { color:var(--muted); font-size:13px }
+  .hub .k { color:var(--accent); font-size:11px; text-transform:uppercase; letter-spacing:.05em; margin:0 0 6px }
+  .mono { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px }
+  hr { border:0; border-top:1px solid var(--line); margin:0 0 28px }
 </style>
 </head>
 <body>
 <main>
-  <h1>0x4 AI Wallet agents on ENS</h1>
+  <h1>0x4 AI Wallet × Agentic Markets: try it live</h1>
+  <p class="lead">0x4 is a live self-custody wallet with a built-in AI agent. For this hackathon we added a Uniswap route, ENS names for agents, and a Hedera DeFi agent. Everything below is live.</p>
+  <div class="hub">
+    <a href="https://420.meme" target="_blank" rel="noopener"><div class="k">Live app</div><b>0x4 wallet</b><span>The shipped wallet. Its EVM swaps now compare Uniswap with the old route and take the better one.</span></a>
+    <a href="#lookup"><div class="k">Live on Ethereum mainnet</div><b>ENS agent lookup</b><span>Look up artemis.420meme.eth below: records, verified accounts, what the agent's key may change.</span></a>
+    <a href="https://hashscan.io/mainnet/topic/0.0.10979137" target="_blank" rel="noopener"><div class="k">Live on Hedera mainnet</div><b>Hedera agent log</b><span>Every decision and trade of the agent, on HCS. Real swaps: <span class="mono">0xa500…7429</span>, <span class="mono">0x3d90…4103</span>.</span></a>
+    <a href="https://bscscan.com/tx/0x4e47aca743145e9216f7c77e4e59b8619a4d46d8809ce8d1cb7e7aa9f957e1e9" target="_blank" rel="noopener"><div class="k">Live on BNB Chain</div><b>Uniswap swap</b><span>A real swap from the 0x4 app through the Universal Router, fee paid by the router.</span></a>
+    <a href="./videos/agentic-markets-demo.mp4" target="_blank" rel="noopener"><div class="k">Video · 3:46</div><b>Hackathon demo</b><span>What we added, shown in the app and on chain.</span></a>
+    <a href="./videos/0x4-intro-before-hackathon.mp4" target="_blank" rel="noopener"><div class="k">Video · before the hackathon</div><b>0x4 intro</b><span>The wallet as it was already live before Dec 4.</span></a>
+  </div>
+  <hr>
+  <h2 id="lookup">0x4 AI Wallet agents on ENS</h2>
   <p class="lead">Look up any <b>*.420meme.eth</b> on Ethereum mainnet (ENSv2). Everything below is read live through the Universal Resolver and checked on chain.</p>
   <form id="form"><input id="name" placeholder="artemis.420meme.eth" autocomplete="off" spellcheck="false"><button>Look up</button></form>
   <div id="result"></div>
