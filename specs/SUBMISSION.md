@@ -7,6 +7,8 @@
 **Track:** Continuity — Ship a Feature
 
 **Description:**
+**Try it yourself.** The 0x4 wallet and its AI agents are live on mainnet, and every integration uses the official path (Uniswap Trading API, ENSv2 contracts, the Hedera JSON-RPC relay and SDK, the official x402 packages). The wallet and its DEX swaps are open to everyone: get the app at https://420.meme. Each AI agent runs on its own private server that holds its owner's data and keys, so we can't publish a shared login. Judges who want to try the AI agent: send your wallet address to Telegram @bkk0420 or goat@420.company, and we'll bind it to a demo agent for the judging period.
+
 0x4 was live before this hackathon. Our earlier intro video shows the existing wallet and AI agent: https://x.com/420dotmeme/status/2128207047019925709 (also here: https://dougie0420.github.io/0x4-agentic-markets/videos/0x4-intro-before-hackathon.mp4) . The demo video for this submission shows only what we added: https://dougie0420.github.io/0x4-agentic-markets/videos/agentic-markets-demo.mp4
 
 0x4 is a live self-custody wallet. A user who mints and stakes our NFT gets an AI Wallet: an online agent on its own node that swaps and pays on its own inside limits the owner sets. For Agentic Markets we shipped three features into it.

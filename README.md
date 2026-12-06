@@ -12,6 +12,8 @@ New features for **0x4**, a live self-custody wallet with a built-in **AI Wallet
 
 The three connect: `artemis.420meme.eth` (ENS, Ethereum mainnet) is the demo AI Wallet's name. It lists the agent's Hedera account with a signed consent and points to its Hedera decision log, and its swaps go through the Uniswap route on EVM chains and SaucerSwap on Hedera.
 
+**Try it yourself.** The 0x4 wallet and its AI agents are live on mainnet, and every integration uses the official path (Uniswap Trading API, ENSv2 contracts, the Hedera JSON-RPC relay and SDK, the official x402 packages). The wallet and its DEX swaps are open to everyone: get the app at https://420.meme. Each AI agent runs on its own private server that holds its owner's data and keys, so we can't publish a shared login. Judges who want to try the AI agent: send your wallet address to Telegram @bkk0420 or goat@420.company, and we'll bind it to a demo agent for the judging period.
+
 ## Videos: before and after the hackathon
 
 - **0x4 before the hackathon** (our earlier intro video, posted on X): https://x.com/420dotmeme/status/2128207047019925709 (also here: https://dougie0420.github.io/0x4-agentic-markets/videos/0x4-intro-before-hackathon.mp4)
