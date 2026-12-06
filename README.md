@@ -12,7 +12,7 @@ New features for **0x4**, a live self-custody wallet with a built-in **AI Wallet
 
 The three connect: `artemis.420meme.eth` (ENS, Ethereum mainnet) is the demo AI Wallet's name. It lists the agent's Hedera account with a signed consent and points to its Hedera decision log, and its swaps go through the Uniswap route on EVM chains and SaucerSwap on Hedera.
 
-Spec written before coding: [`specs/SPEC.md`](specs/SPEC.md) (with a note on what changed during the build). Demo video script as recorded: [`specs/DEMO_SCRIPT.md`](specs/DEMO_SCRIPT.md).
+Spec written before coding: [`specs/SPEC.md`](specs/SPEC.md) (with a note on what changed during the build).
 
 ---
 
@@ -279,6 +279,6 @@ Hedera notes from building this:
 
 This project was built with **Claude Code** (Anthropic). The founder set the product direction and chose the features and prizes; Claude Code wrote the code, tests and docs under that direction.
 
-- Spec / planning: [`specs/SPEC.md`](specs/SPEC.md) (written by Claude Code from the founder's decisions before any code, then updated with what shipped); demo video script as recorded [`specs/DEMO_SCRIPT.md`](specs/DEMO_SCRIPT.md); submission text [`specs/SUBMISSION.md`](specs/SUBMISSION.md).
+- Spec / planning: [`specs/SPEC.md`](specs/SPEC.md) (written by Claude Code from the founder's decisions before any code, then updated with what shipped); submission text [`specs/SUBMISSION.md`](specs/SUBMISSION.md).
 - AI-written files: everything under `packages/`, plus `FEEDBACK.md` and this README. On-chain addresses were checked against Uniswap's documentation and on-chain code, and API behaviour against live calls. Both are cited in the files.
 - Not AI-generated: the product decisions, prize choice, and the demo video voice-over (recorded by the founder).

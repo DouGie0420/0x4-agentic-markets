@@ -71,7 +71,7 @@ Package: `packages/hedera-agent`
 ## Demo (2–4 min, recorded by the founder, real voice, desktop screen recording)
 
 Planned: 1. what 0x4 is; 2. Uniswap route → Sepolia tx; 3. ENS name and records; 4. Hedera agent and HCS log; 5. what is new vs. what existed.
-As recorded (3 min 46 s, script in [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md)): the 0x4 app on a phone on the left (demo account, real screens), on-chain facts on the right. 1. 0x4 and the AI Wallet (mint and stake the NFT). 2. Uniswap vs. the old route, the real BNB Chain swap, calldata checks. 3. `artemis.420meme.eth` on mainnet and what its key may change. 4. The Hedera agent: limits, approval, HCS; x402 between two agents; ERC-8004 #335. 5. What is live today.
+As recorded (3 min 46 s): the 0x4 app on a phone on the left (demo account, real screens), on-chain facts on the right. 1. 0x4 and the AI Wallet (mint and stake the NFT). 2. Uniswap vs. the old route, the real BNB Chain swap, calldata checks. 3. `artemis.420meme.eth` on mainnet and what its key may change. 4. The Hedera agent: limits, approval, HCS; x402 between two agents; ERC-8004 #335. 5. What is live today.
 
 ## AI usage
 
