@@ -24,3 +24,4 @@ Live on Hedera testnet (the node's real `AiWalletService`, with a testnet key in
 - #1: sell 2 HBAR → USDC, confirmed.
 - #2: buy, confirmed.
 - #3: 3 USDC → HBAR, **refused** by the owner's $0.50 single-spend ceiling.
+- #4 – #29 (2026-12-04 → 12-05): the trader's own hourly runs. With HBAR's daily trend down it held each time, and each entry says why. From #29 the agent signs as `artemis.420meme.eth`.

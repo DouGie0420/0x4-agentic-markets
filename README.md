@@ -12,7 +12,7 @@ New features for **0x4**, a live self-custody wallet with a built-in **AI Wallet
 
 The three connect: `artemis.420meme.eth` (ENS, Ethereum mainnet) is the demo AI Wallet's name. It lists the agent's Hedera account with a signed consent and points to its Hedera decision log, and its swaps go through the Uniswap route on EVM chains and SaucerSwap on Hedera.
 
-Spec written before coding: [`specs/SPEC.md`](specs/SPEC.md).
+Spec written before coding: [`specs/SPEC.md`](specs/SPEC.md) (with a note on what changed during the build). Demo video script as recorded: [`specs/DEMO_SCRIPT.md`](specs/DEMO_SCRIPT.md).
 
 ---
 
@@ -180,10 +180,11 @@ The trader reads the market with its existing tools (weekly and daily direction,
 - Its decision and trade log (HCS): [`0.0.11720746`](https://hashscan.io/testnet/topic/0.0.11720746)
 - The ENS name `artemis.420meme.eth` links to both, and lists the node's wallet as one of its accounts: the wallet signed its ENSIP-28 consent on the node with its own key holder, so the key never left it ([`mainnet-agent.ts`](packages/ens-agent-id/scripts/mainnet-agent.ts), [tx](https://etherscan.io/tx/0xc49e4235e6ec3863fd0c39feddd2a5be7028af814a9a191e16ae3ed8e72421f0)).
 
-What is on that topic so far (2026-12-04, all from the live node):
+What is on that topic (29 messages as of 2026-12-06, all from the live node):
 - #1, #2: a sell and a buy through the node's real `AiWalletService` on SaucerSwap, both confirmed;
 - #3: a buy over the owner's single-spend ceiling, refused by the wallet before anything was signed;
-- #4: the trader's own hourly run: daily bias short, RSI 29, about 3% above major support, so by the playbook it neither buys nor sells, and it logs why (the agent writes in its owner's language, Chinese).
+- #4 – #29: the trader's own hourly runs from 2026-12-04 to 12-05. HBAR fell from about $0.049 to $0.042 with the daily trend down, so by the playbook it held each time and logged why (the agent writes in its owner's language, Chinese). From #29 the agent signs as `artemis.420meme.eth`, its mainnet ENS name.
+- The trader's own model budget on this node is $1 a day; when it runs out, the scheduled run is skipped and nothing is logged until it resets.
 
 The rest of this section describes `packages/hedera-agent`, a self-contained version of the same loop that anyone can run with one testnet key. It has a rule-based or LLM decider, the same owner-limit guard, owner-signed approvals, and its own HCS topic. We built it first, and it is the reproducible reference.
 
@@ -196,7 +197,7 @@ Since 2026-12-05 the reference agent does not decide alone. A second agent, the 
 - the signal can resize a buy (+25% on a confident accumulate, half on take-profit) but never flips the decision, and the owner's limits still apply;
 - what the trader bought, from whom, for how much, and the x402 settlement transaction go into its HCS decision record.
 
-Live on testnet (2026-12-05): the trader paid 0.1 HBAR ([x402 settlement](https://hashscan.io/testnet/transaction/0.0.7162784@1796467616.703150998): `0.0.11714644 -> 0.0.11744021`), got "accumulate, confidence 0.35", ignored it as low confidence, bought $2.50 of HBAR on its own reading ([swap](https://hashscan.io/testnet/transaction/0xf2ac20f1b0d1b8fdd3435839db9379fd4286dcbf1e786ea628b14bca9cea7296)), and logged both on HCS ([#8, #9](https://hashscan.io/testnet/topic/0.0.11720151)).
+Live on testnet (2026-12-05): the trader paid 0.1 HBAR ([x402 settlement](https://hashscan.io/testnet/transaction/0.0.7162784@1796467616.703150998): `0.0.11714644 -> 0.0.11744021`), got "accumulate, confidence 0.35", ignored it as low confidence, bought $2.50 of HBAR on its own reading ([swap](https://hashscan.io/testnet/transaction/0xf2ac20f1b0d1b8fdd3435839db9379fd4286dcbf1e786ea628b14bca9cea7296)), and logged both on HCS ([#8, #9](https://hashscan.io/testnet/topic/0.0.11720151)). It did the same again half an hour later, now signing as `artemis.420meme.eth` ([x402 settlement](https://hashscan.io/testnet/transaction/0.0.7162784@1796469400.115773318), HCS #10, #11).
 
 Code: [`src/signal.ts`](packages/hedera-agent/src/signal.ts) (analyst service, buyer, data budget), built on the official `@x402/core`, `@x402/hedera`, `@x402/express` and `@x402/fetch`.
 
@@ -227,6 +228,7 @@ Live on Hedera testnet. Agent account [`0.0.11714644`](https://hashscan.io/testn
 | 5 | Execution of the approved buy ([tx](https://hashscan.io/testnet/transaction/0x626e3a00b59b80bd2de092f29f13e678483cc9dfe96a0a2d745727c2c7570b22)) |
 | 6 | Decision by **Gemini 2.5 Flash** (`LlmDecider`): "3.39% below the 7d MA: scaled by 1.34; high 24h volatility (8.07%): halved" → **$1.34**, within limits → execute |
 | 7 | Execution ([tx](https://hashscan.io/testnet/transaction/0x50745373357780444315e860b067d2bc0ff55852478101bfebd8e7a7449106f1)) |
+| 8 – 11 | Two cycles on 2026-12-05 with the x402 signal bought first (see above): each decision records the purchase and its settlement, then a $2.50 buy |
 
 ### How the agent decides
 
@@ -277,6 +279,6 @@ Hedera notes from building this:
 
 This project was built with **Claude Code** (Anthropic). The founder set the product direction and chose the features and prizes; Claude Code wrote the code, tests and docs under that direction.
 
-- Spec / planning: [`specs/SPEC.md`](specs/SPEC.md) (written by Claude Code from the founder's decisions, before any code); demo script [`specs/DEMO_SCRIPT.md`](specs/DEMO_SCRIPT.md); submission text [`specs/SUBMISSION.md`](specs/SUBMISSION.md).
+- Spec / planning: [`specs/SPEC.md`](specs/SPEC.md) (written by Claude Code from the founder's decisions before any code, then updated with what shipped); demo video script as recorded [`specs/DEMO_SCRIPT.md`](specs/DEMO_SCRIPT.md); submission text [`specs/SUBMISSION.md`](specs/SUBMISSION.md).
 - AI-written files: everything under `packages/`, plus `FEEDBACK.md` and this README. On-chain addresses were checked against Uniswap's documentation and on-chain code, and API behaviour against live calls. Both are cited in the files.
 - Not AI-generated: the product decisions, prize choice, and the demo video voice-over (recorded by the founder).

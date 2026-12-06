@@ -9,7 +9,7 @@ Everything below was observed on the live API with our own key; request IDs are 
 - `x-permit2-disabled: true` (proxy approval flow): our AI Wallet's key policy forbids holding a signature between quote and swap, and its engine already does exact approve → swap → reset.
 - `x-universal-router-version: 2.1.2`, pinned, because we decode the calldata ourselves (we started on 2.0, which was sunset on 2026-10-21; see 8).
 - `integratorFees` (one entry, 75 bips) for the main wallet's own swap fee.
-- Chains: Sepolia (live swaps), Ethereum, Base, Arbitrum, BNB Chain (quotes).
+- Chains: Sepolia (live swaps), BNB Chain mainnet (a live swap from the shipped 0x4 app, 0.01 BNB → 4.375 USDT through Universal Router 2.1.2, tx `0x4e47aca7…e1e9`), Ethereum, Base, Arbitrum, BNB Chain (quotes).
 
 ## What worked well
 
