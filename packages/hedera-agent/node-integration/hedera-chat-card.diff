@@ -1,0 +1,147 @@
+diff --git a/server/src/approvals/platformTools.ts b/server/src/approvals/platformTools.ts
+index 73c836c5..ed6a675c 100644
+--- a/server/src/approvals/platformTools.ts
++++ b/server/src/approvals/platformTools.ts
+@@ -135,6 +135,12 @@ const PLATFORM: Record<string, ToolWords> = {
+   perp_deposit: { title: t('转入合约账户', 'Move funds into the futures account'), summary: t('把 AI 钱包里的 USDT 转进合约账户，用作保证金。', 'Moves USDT from the AI wallet into the futures account as margin.') },
+   // The same three when the run read outside content or an event started it (payments/walletTools.ts): the card is the point.
+   perp_open_ask_owner: { title: t('开永续合约仓位', 'Open a perpetual position'), summary: t('这一轮读过外部内容或由事件触发，允许后才会用 AI 钱包开仓，同时挂好止损。', 'This conversation read outside content, or an event started it. Once you allow it, the AI wallet opens this position, with a stop-loss placed at the same time.'), labels: { action: t('交易', 'Trade') }, order: ['action', 'symbol', 'side', 'notionalUsd', 'leverage'] },
++  wallet_swap_ask_owner: {
++    title: t('在 Hedera 上用 AI 钱包兑换', 'Swap on Hedera from the AI wallet'),
++    summary: t('允许后，AI 钱包按第一行在 SaucerSwap 上兑换，成交和理由会写进 Hedera 上的公开日志。', 'Once you allow it, the AI wallet makes this swap on SaucerSwap. The trade and its reason go on its public Hedera log.'),
++    labels: { action: t('交易', 'Trade'), amount: t('数量（最小单位）', 'Amount (base units)'), fromToken: t('换出', 'From token'), toToken: t('换成', 'To token'), fromChain: t('链', 'Chain'), reason: t('理由', 'Reason') },
++    order: ['action', 'reason', 'fromChain'],
++  },
+   perp_deposit_ask_owner: { title: t('转入合约账户', 'Move funds into the futures account'), summary: t('这一轮读过外部内容或由事件触发，允许后才会把 AI 钱包里的 USDT 转进合约账户。', 'This conversation read outside content, or an event started it. Once you allow it, USDT moves from the AI wallet into the futures account.') },
+   campaign_declare_ask_owner: { title: t('宣布趋势计划', 'Declare a trend plan'), summary: t('这一轮读过外部内容或由事件触发，允许后才会按下面的方向和失效价开一个趋势计划，由引擎自动交易。', 'This conversation read outside content, or an event started it. Once you allow it, a trend plan starts on this direction and line, and the engine trades it by itself.') },
+   perp_withdraw: { title: t('从合约账户转回钱包', 'Move funds back to the wallet'), summary: t('把合约账户里闲置的 USDT 转回 AI 钱包。', 'Moves idle USDT from the futures account back to the AI wallet.') },
+diff --git a/server/src/approvals/service.ts b/server/src/approvals/service.ts
+index e9e463ed..ac376c4b 100644
+--- a/server/src/approvals/service.ts
++++ b/server/src/approvals/service.ts
+@@ -99,6 +99,7 @@ export const ALWAYS_ASK_TOOLS: ReadonlySet<string> = new Set([
+   `${MCP_SERVER_ID}/perp_open_ask_owner`,
+   `${MCP_SERVER_ID}/perp_deposit_ask_owner`,
+   `${MCP_SERVER_ID}/campaign_declare_ask_owner`,
++  `${MCP_SERVER_ID}/wallet_swap_ask_owner`,
+   // The AI wallet's spot conditional orders (payments/spotOrders.ts): placed only on the owner's card, whatever run asks.
+   `${MCP_SERVER_ID}/spot_order_ask_owner`,
+   // Cancelling one from a run on outside content or an event run: only on the owner's card.
+@@ -110,7 +111,7 @@ export const ALWAYS_ASK_TOOLS: ReadonlySet<string> = new Set([
+  * Of those, the ones an "always allow" is refused for when the owner sets it (ai_swap_ask_owner). For the
+  * purchase tools an "always allow" is kept as the owner set it but does not hold: they ask anyway.
+  */
+-const NEVER_ALLOW_TOOLS: ReadonlySet<string> = new Set([`${MCP_SERVER_ID}/ai_swap_ask_owner`, `${MCP_SERVER_ID}/perp_open_ask_owner`, `${MCP_SERVER_ID}/perp_deposit_ask_owner`, `${MCP_SERVER_ID}/campaign_declare_ask_owner`, `${MCP_SERVER_ID}/spot_order_ask_owner`, `${MCP_SERVER_ID}/spot_order_cancel_ask_owner`])
++const NEVER_ALLOW_TOOLS: ReadonlySet<string> = new Set([`${MCP_SERVER_ID}/ai_swap_ask_owner`, `${MCP_SERVER_ID}/wallet_swap_ask_owner`, `${MCP_SERVER_ID}/perp_open_ask_owner`, `${MCP_SERVER_ID}/perp_deposit_ask_owner`, `${MCP_SERVER_ID}/campaign_declare_ask_owner`, `${MCP_SERVER_ID}/spot_order_ask_owner`, `${MCP_SERVER_ID}/spot_order_cancel_ask_owner`])
+ 
+ export const DEFAULT_TOOL_MODES: Record<string, ApprovalMode> = {
+   [`${MCP_SERVER_ID}/*`]: 'allow',
+@@ -210,6 +211,7 @@ const PLATFORM_TOOL_KINDS: Record<string, ApprovalKind> = {
+   perp_open_ask_owner: 'payment',
+   perp_deposit_ask_owner: 'payment',
+   campaign_declare_ask_owner: 'payment',
++  wallet_swap_ask_owner: 'payment',
+   spot_order_ask_owner: 'payment',
+   // spot_order_cancel_ask_owner is not here: payments turned off must not stop the owner from taking a stop down.
+   // Money leaving the AI wallet, and what TRADER_KEEPS holds for the trader. Closing, cancelling and moving stops
+diff --git a/server/src/payments/walletTools.ts b/server/src/payments/walletTools.ts
+index 598061fc..227ac5d2 100644
+--- a/server/src/payments/walletTools.ts
++++ b/server/src/payments/walletTools.ts
+@@ -382,15 +382,38 @@ export const SPOT_ORDER_TOOLS: readonly ToolDescriptor[] = [
+ export const SPOT_ORDER_TOOL_NAMES: ReadonlySet<string> = new Set(SPOT_ORDER_TOOLS.map((t) => t.name))
+ 
+ /** The tools a run needing the owner's card reaches through `<tool>_ask_owner` (approvals/service.ts ALWAYS_ASK_TOOLS). */
+-export const ASK_OWNER_BASES = ['perp_open', 'perp_deposit', 'campaign_declare'] as const
++export const ASK_OWNER_BASES = ['perp_open', 'perp_deposit', 'campaign_declare', 'wallet_swap'] as const
++/** Hedera swaps (2026-12-06): ai_swap does not route Hedera, so a Hedera wallet_swap that needs the owner gets its own card. */
++const HEDERA_TOKENS: Readonly<Record<string, readonly [string, number]>> = {
++  '0x0000000000000000000000000000000000000000': ['HBAR', 18],
++  '0x000000000000000000000000000000000006f89a': ['USDC', 6],
++  '0x0000000000000000000000000000000000001549': ['USDC', 6],
++}
++function isHederaSwap(args: Record<string, unknown>): boolean {
++  return (args.fromChain === 295 || args.fromChain === 296) && args.toChain === args.fromChain
++}
++/** The card's first line for a Hedera swap ("Swap 20 HBAR for USDC on Hedera"); undefined when the arguments are not one. */
++export function hederaSwapLine(args: Record<string, unknown>): string | undefined {
++  if (!isHederaSwap(args) || typeof args.amount !== 'string' || !/^\d+$/.test(args.amount)) return undefined
++  const from = HEDERA_TOKENS[String(args.fromToken).toLowerCase()]
++  const to = HEDERA_TOKENS[String(args.toToken).toLowerCase()]
++  if (!from || !to) return undefined
++  return `Swap ${formatAmount(BigInt(args.amount), from[1])} ${from[0]} for ${to[0]} on ${args.fromChain === 295 ? 'Hedera' : 'Hedera testnet'}`
++}
++const SWAP_ACTION_LINE = { type: 'string', description: 'The first line on the card, exactly as needs_owner_card gave it in callWith (e.g. "Swap 20 HBAR for USDC on Hedera").' }
+ /** perp_open_ask_owner's card starts with the kind (「合约做多 SOL · 100 USDT · 5 倍」): an `action` line the server checks. */
+ const ACTION_LINE = { type: 'string', description: 'The kind, first on the card (「合约做多 SOL · 100 USDT · 5 倍」), exactly as needs_owner_card gave it in callWith.' }
+ const ASK_OWNER_TOOLS: readonly ToolDescriptor[] = ASK_OWNER_BASES.map((name) => {
+   const schema = [...WALLET_TOOLS, ...EXTRA_TOOLS].find((t) => t.name === name)!.inputSchema as { properties: Record<string, unknown> } & Record<string, unknown>
+   return {
+     name: `${name}_ask_owner`,
+-    description: `The same as ${name}, once it answered needs_owner_card: this conversation read outside content, or an event started it, so the owner confirms on a card first. Give the same arguments${name === 'perp_open' ? ' and the action line' : ''}. It runs once the owner confirms; tell the owner the card is waiting.`,
+-    inputSchema: name === 'perp_open' ? { ...schema, properties: { action: ACTION_LINE, ...schema.properties } } : schema,
++    description: `The same as ${name}, once it answered needs_owner_card: this conversation read outside content, or an event started it, so the owner confirms on a card first. Give the same arguments${name === 'perp_open' || name === 'wallet_swap' ? ' and the action line' : ''}.${name === 'wallet_swap' ? ' Only for a swap on Hedera (chain 295 or 296).' : ''} It runs once the owner confirms; tell the owner the card is waiting.`,
++    inputSchema:
++      name === 'perp_open'
++        ? { ...schema, properties: { action: ACTION_LINE, ...schema.properties } }
++        : name === 'wallet_swap'
++          ? { ...schema, properties: { action: SWAP_ACTION_LINE, ...schema.properties } }
++          : schema,
+   }
+ })
+ 
+@@ -414,7 +437,7 @@ function needsOwnerCard(ctx: WalletCallContext): boolean {
+ 
+ /** The answer that points the model at the tool that shows the card (a perp's card starts with its kind: the action line). */
+ function askOwnerCard(name: (typeof ASK_OWNER_BASES)[number], args: Record<string, unknown>, ctx?: WalletCallContext): Record<string, unknown> {
+-  const action = name === 'perp_open' ? perpLine(args, ctx) : undefined
++  const action = name === 'perp_open' ? perpLine(args, ctx) : name === 'wallet_swap' ? hederaSwapLine(args) : undefined
+   return { ok: false, error: 'needs_owner_card', message: `This conversation read outside content, or an event started it, so this needs the owner's card. Nothing was done. Call ${name}_ask_owner with the same arguments${action ? ' and the action line' : ''} and tell the owner the card is waiting.`, callWith: { tool: `${name}_ask_owner`, arguments: { ...(action ? { action } : {}), ...args } } }
+ }
+ 
+@@ -590,6 +613,15 @@ export async function executeAiWalletTool(rt: AiWalletRuntime, name: string, arg
+       }
+       run = rest
+     }
++    if (approved === 'wallet_swap') {
++      // Only a Hedera swap comes this way, and the card's first line must be what these arguments do.
++      const { action, ...rest } = args
++      const line = hederaSwapLine(rest)
++      if (!line || action !== line) {
++        return { ok: false, error: 'card_mismatch', message: 'This card is only for a swap on Hedera, and its first line must be what these arguments do. Nothing was done. Call wallet_swap again; if it answers needs_owner_card, use the callWith it gives.' }
++      }
++      run = rest
++    }
+     return executeAiWalletTool(rt, approved, run, { ...ctx, noCardNeeded: true }, traderDeps)
+   }
+   // Spot or perps (2026-11-08): a run of the owner's chat never does the other kind than the owner's words ask for.
+@@ -598,6 +630,7 @@ export async function executeAiWalletTool(rt: AiWalletRuntime, name: string, arg
+     if (refusal) return refusal
+   }
+   if (needsOwnerCard(ctx)) {
++    if (name === 'wallet_swap' && hederaSwapLine(args)) return askOwnerCard('wallet_swap', args, ctx)
+     if (name === 'wallet_swap') return { ok: false, error: 'needs_owner_card', message: 'This conversation read outside content, or an event started it, so a swap needs the owner\'s card. Nothing was sent. Call ai_swap_quote with the same swap, then ai_swap_ask_owner with the lines it returns, and tell the owner the card is waiting.' }
+     if (name === 'perp_open' || name === 'perp_deposit') return askOwnerCard(name, args, ctx)
+   }
+diff --git a/server/src/trading/trader/tools.ts b/server/src/trading/trader/tools.ts
+index 78de3105..a387b1ab 100644
+--- a/server/src/trading/trader/tools.ts
++++ b/server/src/trading/trader/tools.ts
+@@ -177,7 +177,7 @@ export const WALLET_TOOLS: readonly ToolDescriptor[] = [
+         toChain: { type: 'number', description: 'Destination chain ID.' },
+         fromToken: { type: 'string', description: 'Source token contract address.' },
+         toToken: { type: 'string', description: 'Destination token contract address.' },
+-        amount: { type: 'string', description: 'Amount in token base units.' },
++        amount: { type: 'string', description: 'Amount in token base units. On Hedera (chain 295, testnet 296): HBAR has 18 decimals here (1 HBAR = 1000000000000000000), not Hedera’s usual 8; USDC has 6 decimals and is 0x000000000000000000000000000000000006f89a on mainnet (0x0000000000000000000000000000000000001549 on testnet).' },
+         slippageBps: { type: 'number', description: 'Maximum allowed slippage in basis points (default 100, max 300).' },
+         reason: { type: 'string', description: 'Rationale for token rebalancing.' },
+         idempotencyKey: { type: 'string', description: 'Unique idempotency key.' },
+@@ -224,7 +224,7 @@ export const WALLET_TOOLS: readonly ToolDescriptor[] = [
+         toChain: { type: 'number', description: 'Destination chain ID for swap.' },
+         fromToken: { type: 'string', description: 'Source token address.' },
+         toToken: { type: 'string', description: 'Destination token address.' },
+-        amount: { type: 'string', description: 'Amount in token base units to quote, as in wallet_swap.' },
++        amount: { type: 'string', description: 'Amount in token base units to quote, as in wallet_swap. On Hedera (chain 295, testnet 296): HBAR has 18 decimals here (1 HBAR = 1000000000000000000), not Hedera’s usual 8; USDC has 6 decimals and is 0x000000000000000000000000000000000006f89a on mainnet (0x0000000000000000000000000000000000001549 on testnet).' },
+         symbol: { type: 'string', description: 'Perpetual market symbol to quote.' },
+       },
+       additionalProperties: false,

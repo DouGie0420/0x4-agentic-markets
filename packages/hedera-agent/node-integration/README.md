@@ -25,3 +25,11 @@ Live on Hedera testnet (the node's real `AiWalletService`, with a testnet key in
 - #2: buy, confirmed.
 - #3: 3 USDC → HBAR, **refused** by the owner's $0.50 single-spend ceiling.
 - #4 – #29 (2026-12-04 → 12-05): the trader's own hourly runs. With HBAR's daily trend down it held each time, and each entry says why. From #29 the agent signs as `artemis.420meme.eth`.
+
+Live on Hedera mainnet since 2026-12-06 (real HBAR): AI wallet [`0.0.10979152`](https://hashscan.io/mainnet/account/0.0.10979152), HCS topic [`0.0.10979137`](https://hashscan.io/mainnet/topic/0.0.10979137).
+- #2: the owner asked in the 0x4 app to swap 20 HBAR to USDC; the owner allowed the card; 0.978291 USDC received ([tx](https://hashscan.io/mainnet/transaction/0xa500339f9484cfd69f39c0185661b8152b9516e8e394af4464477e7d15ba7429)).
+- #3: 0.5 USDC back to HBAR, after an exact approval ([tx](https://hashscan.io/mainnet/transaction/0x3d90ad9056bfd01fcdfa49acd7d64f6a5ca60fdab0303caf1917f81f7b714103)).
+
+Added on 2026-12-06, [`hedera-chat-card.diff`](hedera-chat-card.diff):
+- the swap tools tell the model that HBAR has 18 decimals in the wallet (not Hedera's usual 8) and give mainnet USDC's address, so "swap 20 HBAR" in chat becomes the right amount;
+- a Hedera swap asked for in a chat that read outside content goes to a new owner card, `wallet_swap_ask_owner`. Its first line ("Swap 20 HBAR for USDC on Hedera") is written from the arguments and checked again before the swap runs, and the approvals service always asks the owner for it.

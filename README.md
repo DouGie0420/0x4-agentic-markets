@@ -12,6 +12,15 @@ New features for **0x4**, a live self-custody wallet with a built-in **AI Wallet
 
 The three connect: `artemis.420meme.eth` (ENS, Ethereum mainnet) is the demo AI Wallet's name. It lists the agent's Hedera account with a signed consent and points to its Hedera decision log, and its swaps go through the Uniswap route on EVM chains and SaucerSwap on Hedera.
 
+## Videos: before and after the hackathon
+
+- **0x4 before the hackathon** (our earlier intro video, posted on X): https://x.com/420dotmeme/status/2128207047019925709 (also here: https://dougie0420.github.io/0x4-agentic-markets/videos/0x4-intro-before-hackathon.mp4)
+  0x4 was already live: a self-custody wallet on iOS, Android, web and Chrome, multi-chain, with a built-in AI Wallet agent that each user opens by minting and staking our NFT. The agent codes, designs, makes music and videos, and trades for its owner inside owner-set limits.
+- **What we added for Agentic Markets** (demo video, 3 min 46 s): https://dougie0420.github.io/0x4-agentic-markets/videos/agentic-markets-demo.mp4
+  1. **Uniswap route**: the wallet and the AI Wallet ask Uniswap next to the old route and take the one that guarantees more; a real swap on BNB Chain mainnet from the shipped app.
+  2. **ENS names for agents**: `artemis.420meme.eth` on Ethereum mainnet (ENSv2); the owner holds the name, the agent's key can only update its status.
+  3. **A Hedera DeFi agent**: the 0x4 trading agent on Hedera, with owner limits, approvals and an HCS log; x402 between two agents and an ERC-8004 identity on testnet; since 2026-12-06 also on Hedera mainnet with real HBAR.
+
 Spec written before coding: [`specs/SPEC.md`](specs/SPEC.md) (with a note on what changed during the build).
 
 ---
@@ -284,7 +293,7 @@ Hedera notes from building this:
 - **Amounts.** HBAR is 8 decimals inside the EVM but 18 through the JSON-RPC relay ([`chain.ts`](packages/hedera-agent/src/chain.ts)).
 - **Auto-association gas.** The first receipt of an HTS token auto-associates it and costs extra gas: a fixed 400k limit reverted with "Safe token transfer failed!".
 - **Hollow accounts.** An account auto-created by sending HBAR to an EVM address is completed by its first EVM transaction, after which it can sign HCS transactions with the same key.
-- **Testnet prices.** Testnet pool prices are not market prices. The agent decides on real market data and executes against testnet liquidity.
+- **Testnet prices.** Testnet pool prices are not market prices. The reference agent decides on real market data and executes against testnet liquidity. (The node's agent now trades on mainnet, at market prices.)
 
 ---
 
